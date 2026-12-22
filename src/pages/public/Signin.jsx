@@ -6,6 +6,7 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import { apiErrorMessage } from "../../api/client.js";
 import { signinSchema } from "../../validation/auth.js";
 import FormField, { inputClass } from "../../components/FormField.jsx";
+import PasswordInput from "../../components/PasswordInput.jsx";
 import AuthShell from "../../components/AuthShell.jsx";
 
 export default function Signin() {
@@ -26,7 +27,7 @@ export default function Signin() {
         <div className="mb-5 flex items-center gap-3 rounded-2xl bg-[#f4f7f2] p-3.5"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[#e5eee4] text-lg text-[#588064]">✦</span><p className="text-xs leading-5 text-[#637567]">Your next small step can make a big difference.</p></div>
         {location.state?.notice && <div role="status" className="mb-4 rounded-xl border border-[#dcebdc] bg-[#eff7ef] px-4 py-3 text-sm text-[#4e7657]">{location.state.notice}</div>}
         {serverError && <div role="alert" className="mb-4 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">{serverError}</div>}
-        <form onSubmit={handleSubmit(onSubmit)}><FormField label="Email address" error={errors.email?.message}><input type="email" autoComplete="email" placeholder="you@example.com" className={inputClass} {...register("email")} /></FormField><FormField label="Password" error={errors.password?.message}><input type="password" autoComplete="current-password" placeholder="Enter your password" className={inputClass} {...register("password")} /></FormField><div className="-mt-1 mb-5 text-right"><Link to="/forgot-password" className="text-xs font-semibold text-[#52765b] hover:text-[#315d49]">Forgot password?</Link></div><button type="submit" disabled={isSubmitting} className="w-full rounded-full bg-[#244438] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#315b47] disabled:cursor-wait disabled:opacity-60">{isSubmitting ? "Signing you in…" : "Sign in ↗"}</button></form>
+        <form onSubmit={handleSubmit(onSubmit)}><FormField label="Email address" error={errors.email?.message}><input type="email" autoComplete="email" placeholder="you@example.com" className={inputClass} {...register("email")} /></FormField><FormField label="Password" error={errors.password?.message}><PasswordInput autoComplete="current-password" placeholder="Enter your password" {...register("password")} /></FormField><div className="-mt-1 mb-5 text-right"><Link to="/forgot-password" className="text-xs font-semibold text-[#52765b] hover:text-[#315d49]">Forgot password?</Link></div><button type="submit" disabled={isSubmitting} className="w-full rounded-full bg-[#244438] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#315b47] disabled:cursor-wait disabled:opacity-60">{isSubmitting ? "Signing you in…" : "Sign in ↗"}</button></form>
         <p className="mt-5 text-center text-sm text-[#7b867d]">New around here? <Link to="/signup" className="font-semibold text-[#477453] hover:text-[#315d49]">Create an account</Link></p>
     </AuthShell>;
 }

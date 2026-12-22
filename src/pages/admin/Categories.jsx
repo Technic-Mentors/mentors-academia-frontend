@@ -7,6 +7,7 @@ import Modal from "../../components/Modal.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import FormField, { inputClass } from "../../components/FormField.jsx";
+import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 
 export default function AdminCategories() {
     const [categories, setCategories] = useState([]);
@@ -86,6 +87,7 @@ export default function AdminCategories() {
                     <table className="hidden w-full text-left text-sm sm:table">
                         <thead>
                             <tr className="border-b border-[#f0f1f5] bg-[#fafbfc] text-xs font-semibold uppercase tracking-wide text-[#8a94a6]">
+                                <th className="px-5 py-3">Image</th>
                                 <th className="px-5 py-3">Name</th>
                                 <th className="px-5 py-3">Description</th>
                                 <th className="px-5 py-3 text-right">Actions</th>
@@ -94,17 +96,24 @@ export default function AdminCategories() {
                         <tbody>
                             {visible.map((category) => (
                                 <tr key={category.id} className="border-b border-[#f0f1f5] last:border-0 hover:bg-[#fafbfc]">
+                                    <td className="px-5 py-4">
+                                        <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#eef1f8] text-sm font-semibold text-[#4a5a85]">
+                                            {category.image_url ? (
+                                                <img src={category.image_url} alt="" className="h-full w-full object-cover" />
+                                            ) : (
+                                                category.name?.charAt(0).toUpperCase()
+                                            )}
+                                        </div>
+                                    </td>
                                     <td className="px-5 py-4 font-semibold text-[#2c3752]">{category.name}</td>
                                     <td className="px-5 py-4 text-[#6b7589]">{category.description || "—"}</td>
-                                    <td className="px-5 py-4">
-                                        <div className="flex justify-end gap-2">
-                                            <Button tone="admin" variant="secondary" onClick={() => setFormTarget(category)}>
-                                                Edit
-                                            </Button>
-                                            <button className="rounded-full px-4 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50" onClick={() => setDeleteTarget(category)}>
+                                    <td className="px-5 py-4 text-right">
+                                        <ActionMenu tone="admin">
+                                            <ActionMenuItem onClick={() => setFormTarget(category)}>Edit</ActionMenuItem>
+                                            <ActionMenuItem danger onClick={() => setDeleteTarget(category)}>
                                                 Delete
-                                            </button>
-                                        </div>
+                                            </ActionMenuItem>
+                                        </ActionMenu>
                                     </td>
                                 </tr>
                             ))}
@@ -115,15 +124,24 @@ export default function AdminCategories() {
                     <div className="divide-y divide-[#f0f1f5] sm:hidden">
                         {visible.map((category) => (
                             <div key={category.id} className="p-4">
-                                <p className="font-semibold text-[#2c3752]">{category.name}</p>
-                                <p className="mt-1 text-sm text-[#8a94a6]">{category.description || "No description"}</p>
-                                <div className="mt-3 flex gap-2">
-                                    <Button tone="admin" variant="secondary" onClick={() => setFormTarget(category)}>
-                                        Edit
-                                    </Button>
-                                    <button className="rounded-full px-4 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50" onClick={() => setDeleteTarget(category)}>
-                                        Delete
-                                    </button>
+                                <div className="flex items-center gap-3">
+                                    <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#eef1f8] text-sm font-semibold text-[#4a5a85]">
+                                        {category.image_url ? (
+                                            <img src={category.image_url} alt="" className="h-full w-full object-cover" />
+                                        ) : (
+                                            category.name?.charAt(0).toUpperCase()
+                                        )}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="truncate font-semibold text-[#2c3752]">{category.name}</p>
+                                        <p className="mt-1 text-sm text-[#8a94a6]">{category.description || "No description"}</p>
+                                    </div>
+                                    <ActionMenu tone="admin">
+                                        <ActionMenuItem onClick={() => setFormTarget(category)}>Edit</ActionMenuItem>
+                                        <ActionMenuItem danger onClick={() => setDeleteTarget(category)}>
+                                            Delete
+                                        </ActionMenuItem>
+                                    </ActionMenu>
                                 </div>
                             </div>
                         ))}
@@ -150,6 +168,8 @@ export default function AdminCategories() {
 function CategoryFormModal({ target, onClose, onSaved }) {
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
+    const [image, setImage] = useState(null);
+    const [preview, setPreview] = useState("");
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
 
@@ -160,17 +180,30 @@ function CategoryFormModal({ target, onClose, onSaved }) {
         if (target) {
             setName(target.name || "");
             setDescription(target.description || "");
+            setImage(null);
+            setPreview(target.image_url || "");
             setError("");
         }
     }, [target]);
+
+    useEffect(() => {
+        if (!image) {
+            setPreview(target?.image_url || "");
+            return undefined;
+        }
+        const objectUrl = URL.createObjectURL(image);
+        setPreview(objectUrl);
+        return () => URL.revokeObjectURL(objectUrl);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [image]);
 
     const submit = async (event) => {
         event.preventDefault();
         setSaving(true);
         setError("");
         try {
-            if (isEdit) await categoriesApi.updateCategory(target.id, { name: name.trim(), description: description.trim() });
-            else await categoriesApi.createCategory({ name: name.trim(), description: description.trim() });
+            if (isEdit) await categoriesApi.updateCategory(target.id, { name: name.trim(), description: description.trim(), image });
+            else await categoriesApi.createCategory({ name: name.trim(), description: description.trim(), image });
             await onSaved();
             onClose();
         } catch (err) {
@@ -189,6 +222,14 @@ function CategoryFormModal({ target, onClose, onSaved }) {
                 </FormField>
                 <FormField label="Description (optional)">
                     <textarea className={inputClass} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} />
+                </FormField>
+                <FormField label="Image (optional)">
+                    <div className="flex items-center gap-3">
+                        <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#eef1f8] text-sm font-semibold text-[#4a5a85]">
+                            {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : <span>—</span>}
+                        </div>
+                        <input type="file" accept="image/*" onChange={(e) => setImage(e.target.files?.[0] || null)} />
+                    </div>
                 </FormField>
                 <div className="mt-6 flex justify-end gap-2">
                     <Button tone="admin" type="button" variant="secondary" onClick={onClose} disabled={saving}>

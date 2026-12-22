@@ -1,4 +1,5 @@
 import { api } from "./client.js";
+import { toFormData } from "./formData.js";
 import { isOffline } from "./offline.js";
 import * as demoStore from "../data/demoStore.js";
 
@@ -11,22 +12,22 @@ export const listCategories = () =>
             return demoStore.demoListCategories();
         });
 
-export const createCategory = (payload) =>
+export const createCategory = ({ image, ...fields }) =>
     api
-        .post("/categories", payload)
+        .post("/categories", toFormData(fields, { image }), { headers: { "Content-Type": "multipart/form-data" } })
         .then((r) => r.data.data)
         .catch((err) => {
             if (!isOffline(err)) throw err;
-            return demoStore.demoCreateCategory(payload);
+            return demoStore.demoCreateCategory(fields);
         });
 
-export const updateCategory = (id, payload) =>
+export const updateCategory = (id, { image, ...fields }) =>
     api
-        .patch(`/categories/${id}`, payload)
+        .patch(`/categories/${id}`, toFormData(fields, { image }), { headers: { "Content-Type": "multipart/form-data" } })
         .then((r) => r.data.data)
         .catch((err) => {
             if (!isOffline(err)) throw err;
-            return demoStore.demoUpdateCategory(id, payload);
+            return demoStore.demoUpdateCategory(id, fields);
         });
 
 export const deleteCategory = (id) =>

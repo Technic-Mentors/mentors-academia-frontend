@@ -6,9 +6,9 @@ import { apiErrorMessage } from "../../api/client.js";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import Pill from "../../components/Pill.jsx";
-import Button from "../../components/Button.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import PromptDialog from "../../components/PromptDialog.jsx";
+import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 
 const STATUS_TONE = {
     pending: "warning",
@@ -104,7 +104,17 @@ export default function StudentRoster({ tone = "default", breadcrumbs }) {
                                     <p className="truncate font-semibold text-[#344638]">{enrollment.student_name}</p>
                                     <p className="truncate text-xs text-[#8a948b]">{enrollment.student_email}</p>
                                 </div>
-                                <Pill tone={STATUS_TONE[enrollment.status]}>{STATUS_LABEL[enrollment.status] || enrollment.status}</Pill>
+                                <div className="flex shrink-0 items-center gap-1">
+                                    <Pill tone={STATUS_TONE[enrollment.status]}>{STATUS_LABEL[enrollment.status] || enrollment.status}</Pill>
+                                    {enrollment.status === "pending" && (
+                                        <ActionMenu tone={tone}>
+                                            <ActionMenuItem onClick={() => approve(enrollment.id)}>Approve</ActionMenuItem>
+                                            <ActionMenuItem danger onClick={() => setRejectTarget(enrollment)}>
+                                                Reject
+                                            </ActionMenuItem>
+                                        </ActionMenu>
+                                    )}
+                                </div>
                             </div>
 
                             {["approved", "completed"].includes(enrollment.status) && (
@@ -116,17 +126,6 @@ export default function StudentRoster({ tone = "default", breadcrumbs }) {
                                     <div className="h-1.5 w-full rounded-full bg-[#eef2ed]">
                                         <div className="h-1.5 rounded-full bg-[#52765b]" style={{ width: `${enrollment.percent_complete}%` }} />
                                     </div>
-                                </div>
-                            )}
-
-                            {enrollment.status === "pending" && (
-                                <div className="mt-3 flex gap-2">
-                                    <Button tone={tone} variant="secondary" className="px-4 py-1.5 text-xs" onClick={() => approve(enrollment.id)}>
-                                        Approve
-                                    </Button>
-                                    <Button tone={tone} variant="danger" className="px-4 py-1.5 text-xs" onClick={() => setRejectTarget(enrollment)}>
-                                        Reject
-                                    </Button>
                                 </div>
                             )}
                         </div>

@@ -4,9 +4,9 @@ import * as instructorsApi from "../../api/instructors.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Pagination from "../../components/Pagination.jsx";
-import Button from "../../components/Button.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import PromptDialog from "../../components/PromptDialog.jsx";
+import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 
 export default function InstructorApplications() {
     const fetcher = (params) => instructorsApi.listApplications({ ...params, status: "pending" });
@@ -88,15 +88,13 @@ export default function InstructorApplications() {
                                             <span className="text-[#8a94a6]">—</span>
                                         )}
                                     </td>
-                                    <td className="px-5 py-4">
-                                        <div className="flex justify-end gap-2">
-                                            <Button tone="admin" onClick={() => approve(app.id)}>
-                                                Approve
-                                            </Button>
-                                            <Button tone="admin" variant="secondary" onClick={() => setRejectTarget(app)}>
+                                    <td className="px-5 py-4 text-right">
+                                        <ActionMenu tone="admin">
+                                            <ActionMenuItem onClick={() => approve(app.id)}>Approve</ActionMenuItem>
+                                            <ActionMenuItem danger onClick={() => setRejectTarget(app)}>
                                                 Reject
-                                            </Button>
-                                        </div>
+                                            </ActionMenuItem>
+                                        </ActionMenu>
                                     </td>
                                 </tr>
                             ))}

@@ -9,6 +9,7 @@ import Modal from "../../components/Modal.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import FormField, { inputClass } from "../../components/FormField.jsx";
+import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 
 export default function InstructorTasks() {
     const routeParams = useParams();
@@ -57,14 +58,12 @@ export default function InstructorTasks() {
                                     {task.due_date ? ` · due ${new Date(task.due_date).toLocaleDateString()}` : ""}
                                 </p>
                             </Link>
-                            <div className="flex shrink-0 gap-2 text-sm">
-                                <button className="text-[#52765b] hover:underline" onClick={() => setTaskModal({ mode: "edit", task })}>
-                                    Edit
-                                </button>
-                                <button className="text-rose-600 hover:underline" onClick={() => setDeleteTarget(task)}>
+                            <ActionMenu>
+                                <ActionMenuItem onClick={() => setTaskModal({ mode: "edit", task })}>Edit</ActionMenuItem>
+                                <ActionMenuItem danger onClick={() => setDeleteTarget(task)}>
                                     Delete
-                                </button>
-                            </div>
+                                </ActionMenuItem>
+                            </ActionMenu>
                         </div>
                     ))}
                 </div>

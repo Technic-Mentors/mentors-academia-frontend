@@ -21,6 +21,7 @@ const InstructorDirectory = lazy(() => import("./pages/public/InstructorDirector
 const InstructorDetail = lazy(() => import("./pages/public/InstructorDetail.jsx"));
 const Contact = lazy(() => import("./pages/public/Contact.jsx"));
 const LegalPage = lazy(() => import("./pages/public/LegalPage.jsx"));
+const VerifyCertificate = lazy(() => import("./pages/public/VerifyCertificate.jsx"));
 const SchoolDirectory = lazy(() => import("./pages/public/SchoolDirectory.jsx"));
 const SchoolDetail = lazy(() => import("./pages/public/SchoolDetail.jsx"));
 const Notifications = lazy(() => import("./pages/shared/Notifications.jsx"));
@@ -30,6 +31,7 @@ const StudentCoursePlayer = lazy(() => import("./pages/student/CoursePlayer.jsx"
 const StudentProfile = lazy(() => import("./pages/student/Profile.jsx"));
 const BecomeInstructor = lazy(() => import("./pages/student/BecomeInstructor.jsx"));
 const StudentCertificates = lazy(() => import("./pages/student/Certificates.jsx"));
+const StudentTestimonials = lazy(() => import("./pages/student/Testimonials.jsx"));
 
 const InstructorMyCourses = lazy(() => import("./pages/instructor/MyCourses.jsx"));
 const CreateCourse = lazy(() => import("./pages/instructor/CreateCourse.jsx"));
@@ -45,6 +47,8 @@ const CourseReview = lazy(() => import("./pages/admin/CourseReview.jsx"));
 const InstructorApplications = lazy(() => import("./pages/admin/InstructorApplications.jsx"));
 const ContactMessages = lazy(() => import("./pages/admin/ContactMessages.jsx"));
 const AdminCertificates = lazy(() => import("./pages/admin/Certificates.jsx"));
+const AdminCertificateSettings = lazy(() => import("./pages/admin/CertificateSettings.jsx"));
+const AdminTestimonials = lazy(() => import("./pages/admin/Testimonials.jsx"));
 
 function NotFound() {
     return <p className="max-w-xl mx-auto px-4 py-12 text-gray-500">Page not found.</p>;
@@ -66,6 +70,7 @@ export default function App() {
                     <Route path="/instructors" element={<InstructorDirectory />} />
                     <Route path="/instructors/:id" element={<InstructorDetail />} />
                     <Route path="/contact" element={<Contact />} />
+                    <Route path="/verify/:number" element={<VerifyCertificate />} />
                     <Route path="/privacy" element={<LegalPage />} />
                     <Route path="/terms" element={<LegalPage />} />
                     <Route path="/schools" element={<SchoolDirectory />} />
@@ -83,6 +88,7 @@ export default function App() {
                     <Route index element={<StudentMyCourses />} />
                     <Route path="courses/:enrollmentId" element={<StudentCoursePlayer />} />
                     <Route path="certificates" element={<StudentCertificates />} />
+                    <Route path="testimonials" element={<StudentTestimonials />} />
                     <Route path="profile" element={<StudentProfile />} />
                     <Route path="notifications" element={<Notifications />} />
                     <Route path="become-instructor" element={<BecomeInstructor />} />
@@ -129,7 +135,9 @@ export default function App() {
                         }
                     />
                     <Route path="instructor-applications" element={<InstructorApplications />} />
+                    <Route path="testimonials" element={<AdminTestimonials />} />
                     <Route path="certificates" element={<AdminCertificates />} />
+                    <Route path="certificate-settings" element={<AdminCertificateSettings />} />
                     <Route path="contact-messages" element={<ContactMessages />} />
                     <Route path="profile" element={<StudentProfile />} />
                     <Route path="notifications" element={<Notifications />} />

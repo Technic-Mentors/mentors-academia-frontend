@@ -20,6 +20,7 @@ const ICONS = {
     instructor: <Icon path={<><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19.5c0-3.5 2.5-5.8 5.5-5.8s5.5 2.3 5.5 5.8" /><path d="m16.5 9 1.6 1.6L21.5 7" /></>} />,
     mail: <Icon path={<><rect x="3" y="5" width="18" height="14" rx="2.2" /><path d="m4 7 8 6 8-6" /></>} />,
     certificate: <Icon path={<><circle cx="12" cy="8" r="5.2" /><path d="m8.5 12.5-1.4 7 4.9-2.6 4.9 2.6-1.4-7" /></>} />,
+    quote: <Icon path={<><path d="M7 7h4v4a4 4 0 0 1-4 4v2a6 6 0 0 0 6-6V7Z" /><path d="M15 7h4v4a4 4 0 0 1-4 4v2a6 6 0 0 0 6-6V7Z" /></>} />,
     store: <Icon path={<><path d="M3 9.5 4.3 4h15.4L21 9.5" /><path d="M4 9.5h16V20H4Z" /><path d="M9 20v-5h6v5" /></>} />,
     logout: <Icon path={<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>} />,
     chevron: <Icon className="h-3.5 w-3.5" path={<path d="m6 9 6 6 6-6" />} />
@@ -41,6 +42,7 @@ const NAV_GROUPS = [
         label: "Operations",
         items: [
             { to: "/admin/instructor-applications", label: "Instructor applications", icon: "instructor" },
+            { to: "/admin/testimonials", label: "Testimonials", icon: "quote" },
             { to: "/admin/contact-messages", label: "Contact messages", icon: "mail" }
         ]
     }
@@ -54,7 +56,7 @@ function NavItem({ item, onClick }) {
             onClick={onClick}
             className={({ isActive }) =>
                 `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                    isActive ? "bg-[#F69133] text-white shadow-sm shadow-[#F69133]/30" : "text-[#b7c2d6] hover:bg-white/5 hover:text-white"
+                    isActive ? "bg-[#eaf2e8] text-[#355f40]" : "text-[#69776c] hover:bg-[#f5f8f3] hover:text-[#365a3e]"
                 }`
             }
         >
@@ -72,11 +74,11 @@ export default function AdminLayout() {
 
     const sidebarContent = (
         <>
-            <div className="flex h-[4.5rem] items-center justify-between border-b border-white/10 px-5">
+            <div className="flex h-[4.5rem] items-center justify-between border-b border-[#e9eee7] px-5">
                 <Link to="/" onClick={closeMenu} className="inline-flex items-center gap-2">
-                    <img src="/mentors-logo.png" alt="Mentors Academia" className="h-8 w-auto object-contain brightness-0 invert" />
+                    <img src="/mentors-logo.png" alt="Mentors Academia" className="h-8 w-auto object-contain" />
                 </Link>
-                <button onClick={closeMenu} aria-label="Close menu" className="grid h-9 w-9 place-items-center rounded-lg text-xl text-[#b7c2d6] lg:hidden">
+                <button onClick={closeMenu} aria-label="Close menu" className="grid h-9 w-9 place-items-center rounded-lg text-xl text-[#758277] lg:hidden">
                     ×
                 </button>
             </div>
@@ -84,7 +86,7 @@ export default function AdminLayout() {
                 {NAV_GROUPS.map((group, index) => (
                     <div key={group.label || `ungrouped-${index}`}>
                         {group.label && (
-                            <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[.16em] text-[#7686a3]">{group.label}</p>
+                            <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[.16em] text-[#8c998d]">{group.label}</p>
                         )}
                         <div className="space-y-1">
                             {group.items.map((item) => (
@@ -94,34 +96,34 @@ export default function AdminLayout() {
                     </div>
                 ))}
             </nav>
-            <div className="border-t border-white/10 p-3">
+            <div className="border-t border-[#e9eee7] p-3">
                 <Link
                     to="/"
-                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#b7c2d6] transition hover:bg-white/5 hover:text-white"
+                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#69776c] transition hover:bg-[#f5f8f3] hover:text-[#365a3e]"
                 >
                     <span className="shrink-0">{ICONS.store}</span>
                     View public website
                 </Link>
                 <button
                     onClick={logout}
-                    className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#b7c2d6] transition hover:bg-white/5 hover:text-white"
+                    className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#69776c] transition hover:bg-[#f5f8f3] hover:text-[#365a3e]"
                 >
                     <span className="shrink-0">{ICONS.logout}</span>
                     Log out
                 </button>
-                <DeveloperCredit className="mt-3 justify-center text-[10px] text-[#7686a3]" />
+                <DeveloperCredit className="mt-3 justify-center text-[10px] text-[#8a968b]" />
             </div>
         </>
     );
 
     return (
         <div className="min-h-screen bg-[#f6f7fa] lg:flex">
-            <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-[#15263d] lg:flex">{sidebarContent}</aside>
+            <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-[#e6ebe4] bg-[#f9fbf8] lg:flex">{sidebarContent}</aside>
 
             {menuOpen && (
                 <div className="fixed inset-0 z-40 lg:hidden">
-                    <button onClick={closeMenu} aria-label="Close navigation" className="absolute inset-0 bg-black/40 backdrop-blur-[2px]" />
-                    <aside className="relative flex h-full w-[min(19rem,85vw)] flex-col bg-[#15263d] shadow-2xl">{sidebarContent}</aside>
+                    <button onClick={closeMenu} aria-label="Close navigation" className="absolute inset-0 bg-[#193126]/35 backdrop-blur-[2px]" />
+                    <aside className="relative flex h-full w-[min(19rem,85vw)] flex-col border-r border-[#e6ebe4] bg-[#f9fbf8] shadow-2xl">{sidebarContent}</aside>
                 </div>
             )}
 

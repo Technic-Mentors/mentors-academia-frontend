@@ -1,13 +1,16 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
 import * as certificatesApi from "../../api/certificates.js";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import { inputClass } from "../../components/FormField.jsx";
+import CertificateViewerModal from "../../components/CertificateViewerModal.jsx";
 
 export default function AdminCertificates() {
     const [search, setSearch] = useState("");
+    const [viewer, setViewer] = useState(null);
     const fetcher = (params) => certificatesApi.listAllCertificates(params);
     const { data, pagination, isLoading, error, setPage, setLimit, setFilter, refetch } = usePaginatedList(fetcher, {});
 
@@ -19,12 +22,17 @@ export default function AdminCertificates() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Certificates" }]} />
-            <div className="mb-5">
-                <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Certificates</h2>
-                <p className="mt-1 text-sm text-[#6b7589]">
-                    Every certificate issued across the platform. Students receive theirs automatically the moment they
-                    finish a course.
-                </p>
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Certificates</h2>
+                    <p className="mt-1 text-sm text-[#6b7589]">
+                        Every certificate issued across the platform. Students receive theirs automatically the moment
+                        they finish a course.
+                    </p>
+                </div>
+                <Link to="/admin/certificate-settings" className="text-sm font-semibold text-[#F69133] hover:text-[#e07f22]">
+                    Customize template ↗
+                </Link>
             </div>
 
             <div className="mb-4 flex flex-wrap gap-2">
@@ -68,14 +76,25 @@ export default function AdminCertificates() {
                                     </td>
                                     <td className="px-5 py-4 text-[#6b7589]">{new Date(cert.issued_at).toLocaleDateString()}</td>
                                     <td className="px-5 py-4 text-right">
-                                        <a
-                                            href={cert.pdf_url}
-                                            target="_blank"
-                                            rel="noreferrer"
+                                        <button
+                                            onClick={() =>
+                                                setViewer({
+                                                    title: cert.course_title,
+                                                    pdfUrl: cert.pdf_url,
+                                                    downloadName: `${cert.certificate_number}.pdf`,
+                                                    data: {
+                                                        studentName: cert.student_name,
+                                                        courseTitle: cert.course_title,
+                                                        certificateNumber: cert.certificate_number,
+                                                        issuedAt: cert.issued_at,
+                                                        verifyUrl: `${window.location.origin}/verify/${cert.certificate_number}`
+                                                    }
+                                                })
+                                            }
                                             className="font-medium text-[#F69133] hover:text-[#e07f22]"
                                         >
-                                            View PDF ↗
-                                        </a>
+                                            View certificate ↗
+                                        </button>
                                     </td>
                                 </tr>
                             ))}
@@ -84,6 +103,15 @@ export default function AdminCertificates() {
                 </div>
             )}
             <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
+
+            <CertificateViewerModal
+                open={Boolean(viewer)}
+                onClose={() => setViewer(null)}
+                title={viewer?.title}
+                pdfUrl={viewer?.pdfUrl}
+                downloadName={viewer?.downloadName}
+                data={viewer?.data}
+            />
         </div>
     );
 }

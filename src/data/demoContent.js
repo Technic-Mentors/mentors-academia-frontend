@@ -11,11 +11,11 @@ const unsplash = (photoId, w = 900) => `https://images.unsplash.com/${photoId}?a
 const avatar = (imgNumber) => `https://i.pravatar.cc/300?img=${imgNumber}`;
 
 export const DEMO_CATEGORIES = [
-    { id: 1, name: "Web Development", slug: "web-development" },
-    { id: 2, name: "Data Science", slug: "data-science" },
-    { id: 3, name: "Business", slug: "business" },
-    { id: 4, name: "Design", slug: "design" },
-    { id: 5, name: "Personal Development", slug: "personal-development" }
+    { id: 1, name: "Web Development", slug: "web-development", image_url: unsplash("photo-1498050108023-c5249f4df085", 600) },
+    { id: 2, name: "Data Science", slug: "data-science", image_url: unsplash("photo-1551288049-bebda4e38f71", 600) },
+    { id: 3, name: "Business", slug: "business", image_url: unsplash("photo-1454165804606-c3d57bc86b40", 600) },
+    { id: 4, name: "Design", slug: "design", image_url: unsplash("photo-1507003211169-0a1dd7228f2d", 600) },
+    { id: 5, name: "Personal Development", slug: "personal-development", image_url: unsplash("photo-1517245386807-bb43f82c33c4", 600) }
 ];
 
 export const DEMO_INSTRUCTORS = [
@@ -92,7 +92,16 @@ function course({ id, slug, title, description, categoryId, instructorId, level,
         curriculum: modules.map((m, mi) => ({
             id: id * 10 + mi + 1,
             title: m.title,
-            lessons: m.lessons.map((title, li) => ({ id: id * 100 + mi * 10 + li + 1, title }))
+            lessons: m.lessons.map((entry, li) => {
+                const lesson = typeof entry === "string" ? { title: entry } : entry;
+                return {
+                    id: id * 100 + mi * 10 + li + 1,
+                    title: lesson.title,
+                    description: lesson.description || "",
+                    video_url: lesson.videoUrl || null,
+                    is_preview: Boolean(lesson.videoUrl) && lesson.isPreview !== false
+                };
+            })
         }))
     };
 }
@@ -118,7 +127,14 @@ export const DEMO_COURSES = [
         prerequisites: ["No prior coding experience needed"],
         audience: ["Complete beginners who want to learn to code"],
         modules: [
-            { title: "Foundations of the web", lessons: ["How the web works", "HTML structure & semantics", "Styling with CSS"] },
+            {
+                title: "Foundations of the web",
+                lessons: [
+                    "How the web works",
+                    { title: "HTML structure & semantics", videoUrl: "https://www.youtube.com/watch?v=mU6anWqZJcc", description: "A full walkthrough of HTML and CSS fundamentals." },
+                    "Styling with CSS"
+                ]
+            },
             { title: "Making it interactive", lessons: ["JavaScript basics", "Working with the DOM", "Your first project"] }
         ]
     }),
@@ -137,8 +153,22 @@ export const DEMO_COURSES = [
         prerequisites: ["Basic HTML, CSS and JavaScript"],
         audience: ["Developers ready to move from basics into a framework"],
         modules: [
-            { title: "JavaScript, the modern way", lessons: ["ES6+ essentials", "Working with arrays & objects", "Async JavaScript"] },
-            { title: "Building with React", lessons: ["Components & props", "State & hooks", "Putting it all together"] }
+            {
+                title: "JavaScript, the modern way",
+                lessons: [
+                    { title: "ES6+ essentials", videoUrl: "https://www.youtube.com/watch?v=PkZNo7MFNFg", description: "A full modern JavaScript course covering ES6+ syntax." },
+                    "Working with arrays & objects",
+                    "Async JavaScript"
+                ]
+            },
+            {
+                title: "Building with React",
+                lessons: [
+                    { title: "Components & props", videoUrl: "https://www.youtube.com/watch?v=bMknfKXIFA8", description: "A complete React course covering components, state and hooks." },
+                    "State & hooks",
+                    "Putting it all together"
+                ]
+            }
         ]
     }),
     course({
@@ -156,7 +186,14 @@ export const DEMO_COURSES = [
         prerequisites: ["No programming experience required"],
         audience: ["Anyone curious about working with data"],
         modules: [
-            { title: "Python essentials", lessons: ["Python basics for data", "Working with pandas", "Cleaning real datasets"] },
+            {
+                title: "Python essentials",
+                lessons: [
+                    { title: "Python basics for data", videoUrl: "https://www.youtube.com/watch?v=rfscVS0vtbw", description: "A full beginner-friendly Python course." },
+                    "Working with pandas",
+                    "Cleaning real datasets"
+                ]
+            },
             { title: "Making sense of data", lessons: ["Exploring & visualizing data", "A complete mini project"] }
         ]
     }),
@@ -330,6 +367,43 @@ export const DEMO_SCHOOLS = [
         number: "+44 161 555 0176",
         address: "9 Oxford Road",
         status: "approved"
+    }
+];
+
+const testimonialDaysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString();
+
+export const DEMO_TESTIMONIALS = [
+    {
+        id: 501,
+        student_name: "Hassan Malik",
+        student_avatar_url: avatar(22),
+        rating: 5,
+        message: "Mentors Academia completely changed how I learn. The courses are practical, the instructors actually care, and I landed my first dev job three months after finishing the bootcamp.",
+        reviewed_at: testimonialDaysAgo(14)
+    },
+    {
+        id: 502,
+        student_name: "Fatima Ahmed",
+        student_avatar_url: avatar(44),
+        rating: 5,
+        message: "I'd tried a few other platforms before this one and nothing stuck. Here, the lessons are short, clear, and I could actually see my progress - that kept me going.",
+        reviewed_at: testimonialDaysAgo(21)
+    },
+    {
+        id: 503,
+        student_name: "Noah Reyes",
+        student_avatar_url: avatar(15),
+        rating: 4,
+        message: "Great mix of theory and hands-on projects. The certificate I earned here is actually on my resume now, and it's opened real conversations in interviews.",
+        reviewed_at: testimonialDaysAgo(40)
+    },
+    {
+        id: 504,
+        student_name: "Maria Gomez",
+        student_avatar_url: avatar(32),
+        rating: 5,
+        message: "What stood out to me was how approachable the instructors were - I never felt like just another student. Highly recommend to anyone starting from scratch.",
+        reviewed_at: testimonialDaysAgo(60)
     }
 ];
 

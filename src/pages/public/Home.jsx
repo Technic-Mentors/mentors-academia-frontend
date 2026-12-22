@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { listCourses } from "../../api/courses.js";
 import { listCategories } from "../../api/categories.js";
+import { listFeaturedTestimonials } from "../../api/testimonials.js";
+import { DEMO_TESTIMONIALS } from "../../data/demoContent.js";
 import CourseCard from "../../components/CourseCard.jsx";
 
 const Arrow = () => <span aria-hidden="true">↗</span>;
@@ -12,14 +14,23 @@ const categories = [
     { name: "Personal Growth", icon: "✦", tone: "bg-violet-50 text-violet-700" }
 ];
 
+const WHY_CHOOSE_US = [
+    { icon: "✦", tone: "bg-sky-50 text-sky-700", title: "Learn at your own pace", description: "No live deadlines - lessons stay available and your progress is always saved." },
+    { icon: "♙", tone: "bg-amber-50 text-amber-700", title: "Real instructors, real feedback", description: "Learn from people who actually work in their craft, not just read from a script." },
+    { icon: "◇", tone: "bg-rose-50 text-rose-700", title: "Certificates that matter", description: "Finish a course and your certificate is issued automatically - ready to add to your resume." },
+    { icon: "▤", tone: "bg-violet-50 text-violet-700", title: "Practical, project-based", description: "Every course is built around real projects, not just theory you'll forget." }
+];
+
 export default function Home() {
     const [courses, setCourses] = useState([]);
     const [topics, setTopics] = useState([]);
+    const [testimonials, setTestimonials] = useState([]);
     useEffect(() => {
         listCourses({ page: 1, limit: 3 }).then((r) => setCourses(r.data || [])).catch(() => {});
         listCategories().then(setTopics).catch(() => {});
+        listFeaturedTestimonials(6).then((data) => setTestimonials(data?.length ? data : DEMO_TESTIMONIALS)).catch(() => setTestimonials(DEMO_TESTIMONIALS));
     }, []);
-    const topicNames = topics.length ? topics.slice(0, 4).map((t, i) => ({ ...categories[i % categories.length], name: t.name, id: t.id })) : categories;
+    const topicNames = topics.length ? topics.slice(0, 4).map((t, i) => ({ ...categories[i % categories.length], name: t.name, id: t.id, image_url: t.image_url })) : categories;
 
     return (
         <div className="overflow-hidden">
@@ -49,13 +60,124 @@ export default function Home() {
 
             <section id="categories" className="mx-auto max-w-7xl px-5 py-16 sm:px-8 md:py-20 lg:px-12">
                 <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#70947e]">A good place to start</p><h2 className="mt-3 text-3xl font-semibold tracking-[-.04em] text-[#1d302a] sm:text-4xl">Explore what interests you</h2></div><Link to="/courses" className="text-sm font-semibold text-[#42725c] hover:text-[#1e3932]">See all courses <Arrow /></Link></div>
-                <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">{topicNames.map((item, i) => <Link key={item.id || item.name} to={`/courses?category=${encodeURIComponent(item.id || item.name)}`} className="group rounded-2xl border border-[#e9ece7] bg-white p-4 transition hover:-translate-y-1 hover:border-[#ceddd1] hover:shadow-lg hover:shadow-[#263f31]/5 sm:p-5"><span className={`grid h-11 w-11 place-items-center rounded-xl text-xl ${item.tone}`}>{item.icon}</span><span className="mt-4 block font-semibold text-[#293b33]">{item.name}</span><span className="mt-1 block text-xs text-[#929b94]">Find your next idea <span className="float-right transition group-hover:translate-x-1">→</span></span></Link>)}</div>
+                <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">{topicNames.map((item, i) => item.image_url ? (
+                    <Link key={item.id || item.name} to={`/courses?category=${encodeURIComponent(item.id || item.name)}`} className="group relative block h-40 overflow-hidden rounded-2xl border border-[#e9ece7] transition hover:-translate-y-1 hover:shadow-lg hover:shadow-[#263f31]/10 sm:h-48">
+                        <img src={item.image_url} alt="" className="h-full w-full object-cover transition duration-300 group-hover:scale-105" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+                        <div className="absolute inset-x-0 bottom-0 p-4">
+                            <span className="block font-semibold text-white">{item.name}</span>
+                            <span className="mt-1 block text-xs text-white/80">Find your next idea <span className="float-right transition group-hover:translate-x-1">→</span></span>
+                        </div>
+                    </Link>
+                ) : (
+                    <Link key={item.id || item.name} to={`/courses?category=${encodeURIComponent(item.id || item.name)}`} className="group rounded-2xl border border-[#e9ece7] bg-white p-4 transition hover:-translate-y-1 hover:border-[#ceddd1] hover:shadow-lg hover:shadow-[#263f31]/5 sm:p-5">
+                        <span className={`grid h-11 w-11 place-items-center rounded-xl text-xl ${item.tone}`}>{item.icon}</span>
+                        <span className="mt-4 block font-semibold text-[#293b33]">{item.name}</span>
+                        <span className="mt-1 block text-xs text-[#929b94]">Find your next idea <span className="float-right transition group-hover:translate-x-1">→</span></span>
+                    </Link>
+                ))}</div>
             </section>
 
             <section className="bg-[#f7f6f1] py-16 md:py-20"><div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12"><div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#70947e]">Picked for your next chapter</p><h2 className="mt-3 text-3xl font-semibold tracking-[-.04em] text-[#1d302a] sm:text-4xl">A few good courses</h2><p className="mt-2 text-sm text-[#758078]">Practical ideas, shared by people who care about their craft.</p></div><Link to="/courses" className="hidden rounded-full border border-[#d7ded7] bg-white px-5 py-3 text-sm font-semibold text-[#315642] transition hover:border-[#9eb7a5] sm:inline-flex">Browse the collection <span className="ml-2">↗</span></Link></div>
                     {courses.length ? <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{courses.map((course, index) => <CourseCard key={course.id} course={course} index={index} />)}</div> : <div className="mt-8 rounded-3xl border border-dashed border-[#d5dfd7] bg-white/60 px-6 py-12 text-center"><span className="text-3xl">✳</span><h3 className="mt-3 font-semibold text-[#293b33]">Your next favourite course is on its way</h3><p className="mt-1 text-sm text-[#79847d]">Take a look at the course collection to see what’s available.</p><Link to="/courses" className="mt-5 inline-flex rounded-full bg-[#1e3932] px-5 py-2.5 text-sm font-semibold text-white">Browse courses</Link></div>}</div></section>
 
+            <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8 md:py-20 lg:px-12">
+                <div className="flex flex-wrap items-end justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-[.2em] text-[#70947e]">Why learn here</p><h2 className="mt-3 text-3xl font-semibold tracking-[-.04em] text-[#1d302a] sm:text-4xl">Why choose us</h2></div></div>
+                <div className="group relative mt-8 overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]">
+                    <div className="flex w-max gap-4 animate-marquee group-hover:[animation-play-state:paused]">
+                        {[...WHY_CHOOSE_US, ...WHY_CHOOSE_US].map((item, i) => (
+                            <div key={i} className="w-64 shrink-0 rounded-2xl border border-[#e9ece7] bg-white p-5 transition hover:-translate-y-1 hover:border-[#ceddd1] hover:shadow-lg hover:shadow-[#263f31]/5">
+                                <span className={`grid h-11 w-11 place-items-center rounded-xl text-xl ${item.tone}`}>{item.icon}</span>
+                                <span className="mt-4 block font-semibold text-[#293b33]">{item.title}</span>
+                                <span className="mt-1 block text-xs text-[#929b94]">{item.description}</span>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </section>
+
+            <section className="bg-[#f7f6f1] py-16 md:py-20">
+                <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
+                    <div className="text-center"><p className="text-xs font-bold uppercase tracking-[.2em] text-[#70947e]">— Customer reviews —</p><h2 className="mt-3 text-3xl font-semibold tracking-[-.04em] text-[#1d302a] sm:text-4xl">See what our students say</h2><p className="mt-3 text-sm text-[#758078]">Read feedback from students who learned on Mentors Academia.</p></div>
+                    {testimonials.length > 0 && <TestimonialCarousel testimonials={testimonials} />}
+                </div>
+            </section>
+
             <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8 md:py-20 lg:px-12"><div className="overflow-hidden rounded-[2rem] bg-[#203c34] px-6 py-10 text-white sm:px-10 md:flex md:items-center md:justify-between md:gap-8 md:px-14 md:py-12"><div><p className="text-xs font-semibold uppercase tracking-[.2em] text-[#a9c9b5]">Your experience matters here</p><h2 className="mt-3 max-w-xl text-3xl font-semibold tracking-[-.04em] sm:text-4xl">Have something worth teaching?</h2><p className="mt-3 max-w-lg text-sm leading-6 text-[#cedbd3]">Bring your knowledge to a community of curious learners. Share what you know and help someone take the next step.</p></div><Link to="/signup" className="mt-7 inline-flex shrink-0 items-center gap-3 rounded-full bg-[#f1ede2] px-6 py-3.5 text-sm font-semibold text-[#243e33] transition hover:bg-white md:mt-0">Teach with us <Arrow /></Link></div></section>
+        </div>
+    );
+}
+
+function timeAgo(dateString) {
+    if (!dateString) return "";
+    const days = Math.floor((Date.now() - new Date(dateString).getTime()) / 86400000);
+    if (days < 1) return "Today";
+    if (days < 7) return `${days} day${days > 1 ? "s" : ""} ago`;
+    if (days < 30) return `${Math.floor(days / 7)} week${Math.floor(days / 7) > 1 ? "s" : ""} ago`;
+    if (days < 365) return `${Math.floor(days / 30)} month${Math.floor(days / 30) > 1 ? "s" : ""} ago`;
+    return `${Math.floor(days / 365)} year${Math.floor(days / 365) > 1 ? "s" : ""} ago`;
+}
+
+function TestimonialCarousel({ testimonials }) {
+    const [index, setIndex] = useState(0);
+    const count = testimonials.length;
+    const safeIndex = index % count;
+    const current = testimonials[safeIndex];
+    const prev = () => setIndex((i) => (i - 1 + count) % count);
+    const next = () => setIndex((i) => (i + 1) % count);
+
+    return (
+        <div className="relative mx-auto mt-10 max-w-2xl">
+            <div className="absolute inset-x-6 -top-2 hidden h-full rounded-2xl border border-[#e9ece7] bg-white/70 blur-[1px] sm:block" aria-hidden="true" />
+            <div className="absolute inset-x-3 -top-1 hidden h-full rounded-2xl border border-[#e9ece7] bg-white/85 sm:block" aria-hidden="true" />
+
+            <div className="relative rounded-2xl border border-[#e9ece7] bg-white p-6 shadow-lg shadow-[#263f31]/5 sm:p-8">
+                <p className="text-lg text-amber-500">
+                    {"★".repeat(current.rating || 5)}
+                    {"☆".repeat(5 - (current.rating || 5))}
+                </p>
+                <p className="mt-4 text-base leading-7 text-[#293b33]">“{current.message}”</p>
+                <div className="mt-6 flex items-center justify-between border-t border-[#eef1ec] pt-4">
+                    <div className="flex items-center gap-3">
+                        <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#52765b] text-sm font-semibold text-white">
+                            {current.student_avatar_url ? <img src={current.student_avatar_url} alt="" className="h-full w-full object-cover" /> : current.student_name?.charAt(0).toUpperCase()}
+                        </div>
+                        <div>
+                            <p className="text-sm font-semibold text-[#1d302a]">{current.student_name}</p>
+                            <p className="text-xs text-[#8a948b]">{timeAgo(current.reviewed_at || current.created_at)}</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            {count > 1 && (
+                <>
+                    <button
+                        onClick={prev}
+                        aria-label="Previous review"
+                        className="absolute left-0 top-1/2 grid h-10 w-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border border-[#e4e7ec] bg-white text-[#44546b] shadow transition hover:bg-[#f5f8f3]"
+                    >
+                        ‹
+                    </button>
+                    <button
+                        onClick={next}
+                        aria-label="Next review"
+                        className="absolute right-0 top-1/2 grid h-10 w-10 -translate-y-1/2 translate-x-1/2 place-items-center rounded-full border border-[#e4e7ec] bg-white text-[#44546b] shadow transition hover:bg-[#f5f8f3]"
+                    >
+                        ›
+                    </button>
+                    <div className="mt-6 flex justify-center gap-1.5">
+                        {testimonials.map((t, i) => (
+                            <button
+                                key={t.id}
+                                onClick={() => setIndex(i)}
+                                aria-label={`Show review ${i + 1}`}
+                                className={`h-1.5 rounded-full transition-all ${i === safeIndex ? "w-6 bg-[#52765b]" : "w-1.5 bg-[#d8e0d9]"}`}
+                            />
+                        ))}
+                    </div>
+                </>
+            )}
         </div>
     );
 }

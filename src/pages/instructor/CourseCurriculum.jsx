@@ -1,16 +1,20 @@
 import { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import * as coursesApi from "../../api/courses.js";
+import * as quizzesApi from "../../api/quizzes.js";
 import { apiErrorMessage } from "../../api/client.js";
+import { isYoutubeUrl } from "../../utils/youtube.js";
 import Button from "../../components/Button.jsx";
 import Modal from "../../components/Modal.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import FormField, { inputClass } from "../../components/FormField.jsx";
+import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 
 export default function CourseCurriculum() {
     const { course, reload } = useOutletContext();
     const [moduleModal, setModuleModal] = useState(null); // { mode: "add" } | { mode: "edit", module }
     const [lessonModal, setLessonModal] = useState(null); // { mode: "add", moduleId } | { mode: "edit", lesson }
+    const [quizModal, setQuizModal] = useState(null); // { lesson }
     const [deleteModuleTarget, setDeleteModuleTarget] = useState(null);
     const [deleteLessonTarget, setDeleteLessonTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
@@ -59,6 +63,7 @@ export default function CourseCurriculum() {
                         onAddLesson={() => setLessonModal({ mode: "add", moduleId: module.id })}
                         onEditLesson={(lesson) => setLessonModal({ mode: "edit", lesson })}
                         onDeleteLesson={(lesson) => setDeleteLessonTarget(lesson)}
+                        onManageQuiz={(lesson) => setQuizModal({ lesson })}
                         onTogglePublish={async (lesson) => {
                             await coursesApi.toggleLessonPublish(lesson.id);
                             reload();
@@ -91,6 +96,15 @@ export default function CourseCurriculum() {
                 }}
             />
 
+            <QuizBuilderModal
+                target={quizModal}
+                onClose={() => setQuizModal(null)}
+                onSaved={() => {
+                    setQuizModal(null);
+                    reload();
+                }}
+            />
+
             <ConfirmDialog
                 open={Boolean(deleteModuleTarget)}
                 onClose={() => setDeleteModuleTarget(null)}
@@ -114,22 +128,18 @@ export default function CourseCurriculum() {
     );
 }
 
-function ModuleCard({ module, onEditModule, onDeleteModule, onAddLesson, onEditLesson, onDeleteLesson, onTogglePublish }) {
+function ModuleCard({ module, onEditModule, onDeleteModule, onAddLesson, onEditLesson, onDeleteLesson, onTogglePublish, onManageQuiz }) {
     return (
         <div className="rounded-2xl border border-[#e7ece5] bg-white p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
                 <h4 className="font-semibold text-[#344638]">{module.title}</h4>
-                <div className="flex flex-wrap gap-2 text-sm">
-                    <button className="text-[#52765b] hover:underline" onClick={onEditModule}>
-                        Edit
-                    </button>
-                    <button className="text-[#52765b] hover:underline" onClick={onAddLesson}>
-                        + Lesson
-                    </button>
-                    <button className="text-rose-600 hover:underline" onClick={onDeleteModule}>
+                <ActionMenu>
+                    <ActionMenuItem onClick={onEditModule}>Edit</ActionMenuItem>
+                    <ActionMenuItem onClick={onAddLesson}>+ Lesson</ActionMenuItem>
+                    <ActionMenuItem danger onClick={onDeleteModule}>
                         Delete
-                    </button>
-                </div>
+                    </ActionMenuItem>
+                </ActionMenu>
             </div>
 
             <ul className="mt-3 divide-y divide-[#f0f2ef]">
@@ -140,18 +150,21 @@ function ModuleCard({ module, onEditModule, onDeleteModule, onAddLesson, onEditL
                             <span className={`ml-2 text-xs font-medium ${lesson.status === "published" ? "text-emerald-600" : "text-gray-400"}`}>
                                 {lesson.status}
                             </span>
+                            {lesson.is_preview && (
+                                <span className="ml-2 rounded-full bg-[#edf3ed] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#52735b]">Preview</span>
+                            )}
+                            {lesson.has_quiz && (
+                                <span className="ml-2 rounded-full bg-[#eef1ec] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#6c7f6e]">Quiz</span>
+                            )}
                         </span>
-                        <span className="flex gap-3 text-sm">
-                            <button className="text-[#52765b] hover:underline" onClick={() => onEditLesson(lesson)}>
-                                Edit
-                            </button>
-                            <button className="text-[#52765b] hover:underline" onClick={() => onTogglePublish(lesson)}>
-                                {lesson.status === "published" ? "Unpublish" : "Publish"}
-                            </button>
-                            <button className="text-rose-600 hover:underline" onClick={() => onDeleteLesson(lesson)}>
+                        <ActionMenu>
+                            <ActionMenuItem onClick={() => onEditLesson(lesson)}>Edit</ActionMenuItem>
+                            <ActionMenuItem onClick={() => onManageQuiz(lesson)}>{lesson.has_quiz ? "Edit quiz" : "+ Quiz"}</ActionMenuItem>
+                            <ActionMenuItem onClick={() => onTogglePublish(lesson)}>{lesson.status === "published" ? "Unpublish" : "Publish"}</ActionMenuItem>
+                            <ActionMenuItem danger onClick={() => onDeleteLesson(lesson)}>
                                 Delete
-                            </button>
-                        </span>
+                            </ActionMenuItem>
+                        </ActionMenu>
                     </li>
                 ))}
                 {module.lessons.length === 0 && <li className="py-2 text-sm text-[#8a948b]">No lessons in this module yet.</li>}
@@ -212,7 +225,9 @@ function ModuleFormModal({ target, courseId, onClose, onSaved }) {
 
 function LessonFormModal({ target, onClose, onSaved }) {
     const [fields, setFields] = useState({ title: "", description: "" });
+    const [videoUrl, setVideoUrl] = useState("");
     const [video, setVideo] = useState(null);
+    const [isPreview, setIsPreview] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
 
@@ -226,7 +241,9 @@ function LessonFormModal({ target, onClose, onSaved }) {
                     ? { title: target.lesson.title, description: target.lesson.description || "" }
                     : { title: "", description: "" }
             );
+            setVideoUrl(isEdit && isYoutubeUrl(target.lesson.video_url) ? target.lesson.video_url : "");
             setVideo(null);
+            setIsPreview(isEdit ? Boolean(target.lesson.is_preview) : false);
             setError("");
         }
     }, [target, isEdit]);
@@ -236,10 +253,11 @@ function LessonFormModal({ target, onClose, onSaved }) {
         setSaving(true);
         setError("");
         try {
+            const payload = { ...fields, video, videoUrl: videoUrl.trim() || undefined, isPreview };
             if (isEdit) {
-                await coursesApi.updateLesson(target.lesson.id, { ...fields, video });
+                await coursesApi.updateLesson(target.lesson.id, payload);
             } else {
-                await coursesApi.createLesson(target.moduleId, { ...fields, contentType: "video", video });
+                await coursesApi.createLesson(target.moduleId, { ...payload, contentType: "video" });
             }
             onSaved();
         } catch (err) {
@@ -259,12 +277,38 @@ function LessonFormModal({ target, onClose, onSaved }) {
                 <FormField label="Description (optional)">
                     <textarea className={inputClass} rows={3} value={fields.description} onChange={(e) => setFields({ ...fields, description: e.target.value })} />
                 </FormField>
-                <FormField label={isEdit ? "Replace video (optional)" : "Video"}>
-                    <input type="file" accept="video/*" onChange={(e) => setVideo(e.target.files?.[0] || null)} />
-                    {isEdit && target.lesson.video_url && !video && (
-                        <span className="mt-1.5 block text-[11px] text-[#929c93]">A video is already uploaded - choose a new one only to replace it.</span>
+                <FormField label="YouTube video link (optional)">
+                    <input
+                        type="url"
+                        className={inputClass}
+                        placeholder="https://www.youtube.com/watch?v=..."
+                        value={videoUrl}
+                        onChange={(e) => {
+                            setVideoUrl(e.target.value);
+                            if (e.target.value.trim()) setVideo(null);
+                        }}
+                    />
+                </FormField>
+                <FormField label={isEdit ? "Or replace with an uploaded video (optional)" : "Or upload a video file (optional)"}>
+                    <input
+                        type="file"
+                        accept="video/*"
+                        onChange={(e) => {
+                            setVideo(e.target.files?.[0] || null);
+                            if (e.target.files?.[0]) setVideoUrl("");
+                        }}
+                    />
+                    {isEdit && target.lesson.video_url && !video && !videoUrl && (
+                        <span className="mt-1.5 block text-[11px] text-[#929c93]">A video is already set - add a link or choose a file only to replace it.</span>
                     )}
                 </FormField>
+                <label className="mb-5 flex items-start gap-2.5 text-sm text-[#4a564c]">
+                    <input type="checkbox" className="mt-0.5" checked={isPreview} onChange={(e) => setIsPreview(e.target.checked)} />
+                    <span>
+                        Free preview
+                        <span className="block text-xs text-[#929c93]">Anyone can watch this lesson's video on the public course page, without enrolling.</span>
+                    </span>
+                </label>
                 <div className="flex justify-end gap-2">
                     <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
                         Cancel
@@ -274,6 +318,205 @@ function LessonFormModal({ target, onClose, onSaved }) {
                     </Button>
                 </div>
             </form>
+        </Modal>
+    );
+}
+
+const emptyQuestion = () => ({
+    text: "",
+    options: [
+        { text: "", isCorrect: true },
+        { text: "", isCorrect: false }
+    ]
+});
+
+function QuizBuilderModal({ target, onClose, onSaved }) {
+    const [title, setTitle] = useState("");
+    const [passingScore, setPassingScore] = useState(70);
+    const [questions, setQuestions] = useState([emptyQuestion()]);
+    const [hasExisting, setHasExisting] = useState(false);
+    const [loading, setLoading] = useState(false);
+    const [saving, setSaving] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [error, setError] = useState("");
+
+    const open = Boolean(target);
+
+    useEffect(() => {
+        if (!target) return;
+        setLoading(true);
+        setError("");
+        quizzesApi
+            .getQuizForLesson(target.lesson.id)
+            .then((quiz) => {
+                if (quiz) {
+                    setTitle(quiz.title);
+                    setPassingScore(quiz.passing_score);
+                    setQuestions(
+                        quiz.questions.map((q) => ({
+                            text: q.question_text,
+                            options: q.options.map((o) => ({ text: o.option_text, isCorrect: Boolean(o.is_correct) }))
+                        }))
+                    );
+                    setHasExisting(true);
+                } else {
+                    setTitle("");
+                    setPassingScore(70);
+                    setQuestions([emptyQuestion()]);
+                    setHasExisting(false);
+                }
+            })
+            .catch((err) => setError(apiErrorMessage(err)))
+            .finally(() => setLoading(false));
+    }, [target]);
+
+    const updateQuestion = (qi, patch) => setQuestions((qs) => qs.map((q, i) => (i === qi ? { ...q, ...patch } : q)));
+    const updateOption = (qi, oi, patch) =>
+        setQuestions((qs) => qs.map((q, i) => (i === qi ? { ...q, options: q.options.map((o, j) => (j === oi ? { ...o, ...patch } : o)) } : q)));
+    const setCorrect = (qi, oi) =>
+        setQuestions((qs) => qs.map((q, i) => (i === qi ? { ...q, options: q.options.map((o, j) => ({ ...o, isCorrect: j === oi })) } : q)));
+    const addQuestion = () => setQuestions((qs) => [...qs, emptyQuestion()]);
+    const removeQuestion = (qi) => setQuestions((qs) => qs.filter((_, i) => i !== qi));
+    const addOption = (qi) =>
+        setQuestions((qs) => qs.map((q, i) => (i === qi && q.options.length < 6 ? { ...q, options: [...q.options, { text: "", isCorrect: false }] } : q)));
+    const removeOption = (qi, oi) =>
+        setQuestions((qs) => qs.map((q, i) => (i === qi && q.options.length > 2 ? { ...q, options: q.options.filter((_, j) => j !== oi) } : q)));
+
+    const submit = async (e) => {
+        e.preventDefault();
+        setSaving(true);
+        setError("");
+        try {
+            await quizzesApi.saveQuiz(target.lesson.id, { title: title.trim(), passingScore: Number(passingScore), questions });
+            onSaved();
+        } catch (err) {
+            setError(apiErrorMessage(err));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleDelete = async () => {
+        if (!window.confirm("Delete this quiz? Students will lose their attempt history for it.")) return;
+        setDeleting(true);
+        setError("");
+        try {
+            await quizzesApi.deleteQuiz(target.lesson.id);
+            onSaved();
+        } catch (err) {
+            setError(apiErrorMessage(err));
+        } finally {
+            setDeleting(false);
+        }
+    };
+
+    return (
+        <Modal open={open} onClose={onClose} title={target ? `Quiz for "${target.lesson.title}"` : "Quiz"} maxWidth="max-w-2xl">
+            {loading ? (
+                <p className="text-sm text-[#8a948b]">Loading...</p>
+            ) : (
+                <form onSubmit={submit}>
+                    {error && <p className="mb-3 text-sm font-medium text-rose-600">{error}</p>}
+                    <div className="grid gap-3 sm:grid-cols-[1fr_140px]">
+                        <FormField label="Quiz title">
+                            <input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} required autoFocus />
+                        </FormField>
+                        <FormField label="Passing score (%)">
+                            <input
+                                type="number"
+                                min="1"
+                                max="100"
+                                className={inputClass}
+                                value={passingScore}
+                                onChange={(e) => setPassingScore(e.target.value)}
+                                required
+                            />
+                        </FormField>
+                    </div>
+
+                    <div className="mt-2 max-h-[45vh] space-y-4 overflow-y-auto pr-1">
+                        {questions.map((question, qi) => (
+                            <div key={qi} className="rounded-2xl border border-[#e7ece5] bg-[#fafbf8] p-4">
+                                <div className="flex items-start gap-2">
+                                    <input
+                                        className={`${inputClass} flex-1`}
+                                        placeholder={`Question ${qi + 1}`}
+                                        value={question.text}
+                                        onChange={(e) => updateQuestion(qi, { text: e.target.value })}
+                                        required
+                                    />
+                                    {questions.length > 1 && (
+                                        <button
+                                            type="button"
+                                            onClick={() => removeQuestion(qi)}
+                                            className="shrink-0 rounded-full px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-50"
+                                        >
+                                            Remove
+                                        </button>
+                                    )}
+                                </div>
+                                <div className="mt-3 space-y-2">
+                                    {question.options.map((option, oi) => (
+                                        <div key={oi} className="flex items-center gap-2">
+                                            <input
+                                                type="radio"
+                                                name={`correct-${qi}`}
+                                                checked={option.isCorrect}
+                                                onChange={() => setCorrect(qi, oi)}
+                                                title="Mark as the correct answer"
+                                            />
+                                            <input
+                                                className={`${inputClass} flex-1`}
+                                                placeholder={`Option ${oi + 1}`}
+                                                value={option.text}
+                                                onChange={(e) => updateOption(qi, oi, { text: e.target.value })}
+                                                required
+                                            />
+                                            {question.options.length > 2 && (
+                                                <button type="button" onClick={() => removeOption(qi, oi)} className="shrink-0 text-xs text-rose-600 hover:underline">
+                                                    ×
+                                                </button>
+                                            )}
+                                        </div>
+                                    ))}
+                                    {question.options.length < 6 && (
+                                        <button type="button" onClick={() => addOption(qi)} className="text-xs font-semibold text-[#52765b] hover:underline">
+                                            + Add option
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <button type="button" onClick={addQuestion} className="mt-3 text-sm font-semibold text-[#52765b] hover:underline">
+                        + Add question
+                    </button>
+
+                    <div className="mt-6 flex items-center justify-between gap-2">
+                        {hasExisting ? (
+                            <button
+                                type="button"
+                                onClick={handleDelete}
+                                disabled={deleting}
+                                className="text-sm font-semibold text-rose-600 hover:underline disabled:opacity-60"
+                            >
+                                {deleting ? "Deleting..." : "Delete quiz"}
+                            </button>
+                        ) : (
+                            <span />
+                        )}
+                        <div className="flex gap-2">
+                            <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={saving}>
+                                {saving ? "Saving..." : "Save quiz"}
+                            </Button>
+                        </div>
+                    </div>
+                </form>
+            )}
         </Modal>
     );
 }

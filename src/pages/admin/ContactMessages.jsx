@@ -10,6 +10,7 @@ import Button from "../../components/Button.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import Pill from "../../components/Pill.jsx";
 import FormField, { inputClass } from "../../components/FormField.jsx";
+import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 
 function truncate(text, max = 70) {
     if (!text) return "";
@@ -95,23 +96,14 @@ export default function ContactMessages() {
                                     <td className="px-5 py-4">
                                         <Pill tone={item.status === "new" ? "warning" : "neutral"}>{item.status === "new" ? "Unread" : "Read"}</Pill>
                                     </td>
-                                    <td className="px-5 py-4" onClick={(e) => e.stopPropagation()}>
-                                        <div className="flex flex-wrap justify-end gap-2">
-                                            <button
-                                                onClick={() => setReplyTarget(item)}
-                                                className="rounded-full bg-[#F69133] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#e07f22]"
-                                            >
-                                                Reply
-                                            </button>
-                                            {item.status === "new" && (
-                                                <button onClick={() => markRead(item.id)} className="rounded-full border border-[#e4e7ec] px-3.5 py-1.5 text-xs font-semibold text-[#44546b] hover:bg-[#f7f8fa]">
-                                                    Mark read
-                                                </button>
-                                            )}
-                                            <button onClick={() => setDeleteTarget(item)} className="rounded-full px-3.5 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-50">
+                                    <td className="px-5 py-4 text-right" onClick={(e) => e.stopPropagation()}>
+                                        <ActionMenu tone="admin">
+                                            <ActionMenuItem onClick={() => setReplyTarget(item)}>Reply</ActionMenuItem>
+                                            {item.status === "new" && <ActionMenuItem onClick={() => markRead(item.id)}>Mark read</ActionMenuItem>}
+                                            <ActionMenuItem danger onClick={() => setDeleteTarget(item)}>
                                                 Delete
-                                            </button>
-                                        </div>
+                                            </ActionMenuItem>
+                                        </ActionMenu>
                                     </td>
                                 </tr>
                             ))}

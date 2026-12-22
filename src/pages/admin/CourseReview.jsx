@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
 import * as coursesApi from "../../api/courses.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Pagination from "../../components/Pagination.jsx";
-import Button from "../../components/Button.jsx";
 import Modal from "../../components/Modal.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import Pill from "../../components/Pill.jsx";
 import PromptDialog from "../../components/PromptDialog.jsx";
+import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import CourseForm from "../../components/CourseForm.jsx";
 import { inputClass } from "../../components/FormField.jsx";
 
@@ -30,6 +30,7 @@ const NEXT_STATUSES = {
 };
 
 export default function CourseReview() {
+    const navigate = useNavigate();
     const [editing, setEditing] = useState(null);
     const [rejectTarget, setRejectTarget] = useState(null);
     const [rejecting, setRejecting] = useState(false);
@@ -147,15 +148,7 @@ export default function CourseReview() {
                                         <Pill tone={STATUS_TONE[course.status]}>{course.status?.replaceAll("_", " ")}</Pill>
                                     </td>
                                     <td className="px-5 py-4">
-                                        <div className="flex flex-wrap justify-end gap-2">
-                                            <Link to={`/admin/courses/${course.id}/students`}>
-                                                <Button tone="admin" variant="secondary">
-                                                    Students
-                                                </Button>
-                                            </Link>
-                                            <Button tone="admin" variant="secondary" onClick={() => setEditing(course)}>
-                                                Edit
-                                            </Button>
+                                        <div className="flex flex-wrap items-center justify-end gap-2">
                                             <select
                                                 aria-label={`Change status for ${course.title}`}
                                                 value={course.status}
@@ -169,11 +162,11 @@ export default function CourseReview() {
                                                     </option>
                                                 ))}
                                             </select>
-                                            {course.status === "pending_review" && (
-                                                <Button tone="admin" onClick={() => publish(course.id)}>
-                                                    Publish
-                                                </Button>
-                                            )}
+                                            <ActionMenu tone="admin">
+                                                <ActionMenuItem onClick={() => navigate(`/admin/courses/${course.id}/students`)}>Students</ActionMenuItem>
+                                                <ActionMenuItem onClick={() => setEditing(course)}>Edit</ActionMenuItem>
+                                                {course.status === "pending_review" && <ActionMenuItem onClick={() => publish(course.id)}>Publish</ActionMenuItem>}
+                                            </ActionMenu>
                                         </div>
                                     </td>
                                 </tr>

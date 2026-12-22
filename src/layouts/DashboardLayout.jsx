@@ -4,7 +4,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
 import DeveloperCredit from "../components/DeveloperCredit.jsx";
 
-const icons = { "My courses": "▤", "Certificates": "◇", "Become an instructor": "✦", "Profile": "◉", "New course": "+", "Overview": "▦", "Categories": "⌘", "Course review": "✳", "Instructor applications": "♙", "Notifications": "♧", "Tasks": "☷", "Grading": "✓" };
+const icons = { "My courses": "▤", "Certificates": "◇", "Become an instructor": "✦", "Leave feedback": "☆", "Profile": "◉", "New course": "+", "Overview": "▦", "Categories": "⌘", "Course review": "✳", "Instructor applications": "♙", "Notifications": "♧", "Tasks": "☷", "Grading": "✓" };
 
 export default function DashboardLayout({ title, links }) {
     const { user, logout } = useAuth(); const [menuOpen, setMenuOpen] = useState(false);
