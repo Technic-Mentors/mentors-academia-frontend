@@ -1,0 +1,89 @@
+import { useState } from "react";
+import usePaginatedList from "../../hooks/usePaginatedList.js";
+import * as certificatesApi from "../../api/certificates.js";
+import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
+import Pagination from "../../components/Pagination.jsx";
+import Breadcrumbs from "../../components/Breadcrumbs.jsx";
+import { inputClass } from "../../components/FormField.jsx";
+
+export default function AdminCertificates() {
+    const [search, setSearch] = useState("");
+    const fetcher = (params) => certificatesApi.listAllCertificates(params);
+    const { data, pagination, isLoading, error, setPage, setLimit, setFilter, refetch } = usePaginatedList(fetcher, {});
+
+    const runSearch = () => setFilter("search", search.trim() || undefined);
+
+    if (isLoading) return <LoadingSpinner />;
+    if (error) return <ErrorState message={error} onRetry={refetch} />;
+
+    return (
+        <div>
+            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Certificates" }]} />
+            <div className="mb-5">
+                <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Certificates</h2>
+                <p className="mt-1 text-sm text-[#6b7589]">
+                    Every certificate issued across the platform. Students receive theirs automatically the moment they
+                    finish a course.
+                </p>
+            </div>
+
+            <div className="mb-4 flex flex-wrap gap-2">
+                <input
+                    className={`${inputClass} max-w-xs`}
+                    placeholder="Search by student, course, or certificate no..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && runSearch()}
+                    onBlur={runSearch}
+                    aria-label="Search certificates"
+                />
+            </div>
+
+            {data.length === 0 ? (
+                <EmptyState title="No certificates issued yet" subtitle="They'll show up here as soon as a student completes a course." />
+            ) : (
+                <div className="overflow-x-auto rounded-2xl border border-[#e9ebf1] bg-white">
+                    <table className="w-full min-w-[720px] text-left text-sm">
+                        <thead>
+                            <tr className="border-b border-[#f0f1f5] bg-[#fafbfc] text-xs font-semibold uppercase tracking-wide text-[#8a94a6]">
+                                <th className="px-5 py-3">Student</th>
+                                <th className="px-5 py-3">Course</th>
+                                <th className="px-5 py-3">Certificate No.</th>
+                                <th className="px-5 py-3">Issued</th>
+                                <th className="px-5 py-3 text-right">Document</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {data.map((cert) => (
+                                <tr key={cert.id} className="border-b border-[#f0f1f5] last:border-0 hover:bg-[#fafbfc]">
+                                    <td className="px-5 py-4">
+                                        <p className="font-semibold text-[#2c3752]">{cert.student_name}</p>
+                                        <p className="text-xs text-[#8a94a6]">{cert.student_email}</p>
+                                    </td>
+                                    <td className="max-w-[260px] truncate px-5 py-4 text-[#44546b]">{cert.course_title}</td>
+                                    <td className="px-5 py-4">
+                                        <span className="rounded-full bg-[#fdf1e4] px-2.5 py-1 text-xs font-semibold text-[#c06a16]">
+                                            {cert.certificate_number}
+                                        </span>
+                                    </td>
+                                    <td className="px-5 py-4 text-[#6b7589]">{new Date(cert.issued_at).toLocaleDateString()}</td>
+                                    <td className="px-5 py-4 text-right">
+                                        <a
+                                            href={cert.pdf_url}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="font-medium text-[#F69133] hover:text-[#e07f22]"
+                                        >
+                                            View PDF ↗
+                                        </a>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+            <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
+        </div>
+    );
+}

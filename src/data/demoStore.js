@@ -1,0 +1,733 @@
+/**
+ * In-memory "offline backend" for the authenticated dashboards (student /
+ * instructor / admin), used only when the real backend is unreachable (see
+ * ../api/offline.js). One demo account per role, password "12345678",
+ * mirroring the real seeded accounts:
+ *   student@gmail.com · instructor@gmail.com · admin@gmail.com
+ *
+ * This is a single module-level store, not persisted anywhere - it resets on
+ * a full page reload. The active session (which role is "signed in") is kept
+ * in sessionStorage so a demo session survives a refresh within the same tab.
+ */
+import { DEMO_COURSES, DEMO_CATEGORIES, DEMO_PLATFORM_STATS } from "./demoContent.js";
+import { paginate } from "../api/offline.js";
+
+const SESSION_KEY = "ma_demo_role";
+const clone = (v) => JSON.parse(JSON.stringify(v));
+
+let nextId = 5000;
+const genId = () => nextId++;
+const nowIso = () => new Date().toISOString();
+const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString();
+
+export function demoError(message) {
+    return Object.assign(new Error(message), { response: { data: { message } } });
+}
+
+// --- demo identities -------------------------------------------------------
+
+export const DEMO_USERS = {
+    student: { id: 9001, name: "Demo Student", email: "student@gmail.com", phone: null, role: "student", status: "active", avatarUrl: "https://i.pravatar.cc/300?img=48", emailVerified: true, createdAt: daysAgo(40) },
+    instructor: { id: 106, name: "Daniel Kim", email: "instructor@gmail.com", phone: null, role: "instructor", status: "active", avatarUrl: "https://i.pravatar.cc/300?img=12", emailVerified: true, createdAt: daysAgo(90) },
+    admin: { id: 9000, name: "Demo Admin", email: "admin@gmail.com", phone: null, role: "admin", status: "active", avatarUrl: "https://i.pravatar.cc/300?img=68", emailVerified: true, createdAt: daysAgo(200) }
+};
+
+const CREDENTIALS = {
+    "student@gmail.com": { password: "12345678", key: "student" },
+    "instructor@gmail.com": { password: "12345678", key: "instructor" },
+    "admin@gmail.com": { password: "12345678", key: "admin" }
+};
+
+// --- the store itself --------------------------------------------------
+
+const store = {
+    users: clone(DEMO_USERS),
+    categories: clone(DEMO_CATEGORIES),
+    courses: clone(DEMO_COURSES),
+    enrollments: [],
+    certificates: [],
+    tasks: {}, // courseId -> [task]
+    submissions: {}, // taskId -> [submission]
+    notifications: { student: [], instructor: [], admin: [] },
+    instructorApplications: [],
+    contactMessages: []
+};
+
+function seed() {
+    // A second course for the demo instructor, in draft, so their dashboard shows real variety.
+    store.courses.push({
+        id: genId(),
+        slug: "advanced-css-layouts-draft",
+        title: "Advanced CSS Layouts",
+        description: "A work-in-progress course on modern CSS layout techniques - finish it up and submit for review when ready.",
+        category_id: 1,
+        category_name: "Web Development",
+        instructor_id: 106,
+        instructor_name: "Daniel Kim",
+        level: "intermediate",
+        duration_text: "3 weeks",
+        thumbnail_url: null,
+        status: "draft",
+        outcomes: ["Master CSS Grid and Flexbox together", "Build layouts that just work across screen sizes"],
+        prerequisites: ["Comfortable with basic CSS"],
+        target_audience: ["Developers who want layout to stop being a fight"],
+        curriculum: [],
+        rejection_reason: null
+    });
+
+    const jsCourse = store.courses.find((c) => c.slug === "modern-javascript-react-fundamentals");
+    const pyCourse = store.courses.find((c) => c.slug === "python-for-data-science");
+
+    // Demo student: one completed course (with a certificate) and one in progress.
+    const e1 = { id: genId(), student_id: 9001, student_name: "Demo Student", student_email: "student@gmail.com", course_id: pyCourse.id, course_title: pyCourse.title, status: "completed", enrolled_at: daysAgo(35), approved_at: daysAgo(35), created_at: daysAgo(35) };
+    const e2 = { id: genId(), student_id: 9001, student_name: "Demo Student", student_email: "student@gmail.com", course_id: jsCourse.id, course_title: jsCourse.title, status: "approved", enrolled_at: daysAgo(10), approved_at: daysAgo(10), created_at: daysAgo(10) };
+
+    // A few other students enrolled in the instructor's course, so the "Students" roster has
+    // real variety to show - including one still waiting on approval.
+    const e3 = { id: genId(), student_id: 7001, student_name: "Noah Reyes", student_email: "noah.demo@example.com", course_id: jsCourse.id, course_title: jsCourse.title, status: "pending", enrolled_at: daysAgo(1), approved_at: null, created_at: daysAgo(1) };
+    const e4 = { id: genId(), student_id: 7002, student_name: "Fatima Ahmed", student_email: "fatima.demo@example.com", course_id: jsCourse.id, course_title: jsCourse.title, status: "approved", enrolled_at: daysAgo(6), approved_at: daysAgo(6), created_at: daysAgo(6) };
+    const e5 = { id: genId(), student_id: 7003, student_name: "Yusuf Khan", student_email: "yusuf.demo@example.com", course_id: jsCourse.id, course_title: jsCourse.title, status: "completed", enrolled_at: daysAgo(20), approved_at: daysAgo(20), created_at: daysAgo(20) };
+
+    store.enrollments.push(e1, e2, e3, e4, e5);
+
+    const jsLessons = jsCourse.curriculum.flatMap((m) => m.lessons);
+    store.lessonProgress = {
+        [e1.id]: Object.fromEntries(pyCourse.curriculum.flatMap((m) => m.lessons).map((l) => [l.id, "completed"])),
+        [e2.id]: Object.fromEntries(jsLessons.map((l, i) => [l.id, i === 0 ? "completed" : "not_started"])),
+        [e4.id]: Object.fromEntries(jsLessons.map((l, i) => [l.id, i < 2 ? "completed" : "not_started"])),
+        [e5.id]: Object.fromEntries(jsLessons.map((l) => [l.id, "completed"]))
+    };
+
+    store.certificates.push({
+        id: genId(),
+        course_id: pyCourse.id,
+        student_id: 9001,
+        certificate_number: "MA-DEMO-0001",
+        pdf_url: "#",
+        issued_at: daysAgo(1),
+        course_title: pyCourse.title,
+        student_name: "Demo Student",
+        student_email: "student@gmail.com"
+    });
+
+    // A task + ungraded submission on the instructor's published course, for Grading.jsx to show something.
+    const taskId = genId();
+    store.tasks[jsCourse.id] = [
+        { id: taskId, course_id: jsCourse.id, title: "Build a small React component", description: "Submit a short component demonstrating props and state.", total_marks: 100, due_date: daysAgo(-7), attachment_url: null, created_at: daysAgo(9) }
+    ];
+    store.submissions[taskId] = [
+        { id: genId(), task_id: taskId, student_id: 9001, student_name: "Demo Student", description: "Here's my component - a small counter with increment/decrement.", attachment_url: null, obtained_marks: null, submitted_at: daysAgo(2) }
+    ];
+
+    store.instructorApplications.push({
+        id: genId(),
+        user_id: genId(),
+        applicant_name: "Maria Gomez",
+        applicant_email: "maria.gomez.demo@example.com",
+        applicant_avatar_url: "https://i.pravatar.cc/300?img=32",
+        qualification: "MSc Computer Science",
+        experience: "5 years teaching web development bootcamps",
+        expertise: "Full-stack JavaScript",
+        resume_url: null,
+        status: "pending",
+        created_at: daysAgo(3)
+    });
+
+    store.contactMessages.push(
+        { id: genId(), name: "Ali Raza", email: "ali.demo@example.com", subject: "Question about certificates", message: "Hi, does the certificate include my full name as registered on the platform?", status: "new", created_at: daysAgo(1) },
+        { id: genId(), name: "Grace Lee", email: "grace.demo@example.com", subject: "Partnership inquiry", message: "We'd love to explore partnering with Mentors Academia for our team's upskilling programs.", status: "read", created_at: daysAgo(6) }
+    );
+
+    store.notifications.student.push(
+        { id: genId(), title: "Certificate issued", message: `Your certificate for "${pyCourse.title}" has been issued.`, is_read: false, created_at: daysAgo(1) },
+        { id: genId(), title: "Welcome to Mentors Academia", message: "Glad to have you here - explore your enrolled courses any time.", is_read: true, created_at: daysAgo(35) }
+    );
+    store.notifications.instructor.push(
+        { id: genId(), title: "New enrollment", message: `Demo Student enrolled in "${jsCourse.title}".`, is_read: false, created_at: daysAgo(10) },
+        { id: genId(), title: "New submission", message: "Demo Student submitted a task for grading.", is_read: false, created_at: daysAgo(2) }
+    );
+    store.notifications.admin.push(
+        { id: genId(), title: "New instructor application", message: "Maria Gomez applied to become an instructor.", is_read: false, created_at: daysAgo(3) },
+        { id: genId(), title: "New contact message", message: "Ali Raza sent a new message.", is_read: false, created_at: daysAgo(1) }
+    );
+}
+seed();
+
+// --- active session ----------------------------------------------------
+
+export function getActiveRole() {
+    try {
+        return sessionStorage.getItem(SESSION_KEY);
+    } catch {
+        return null;
+    }
+}
+
+function setActiveRole(role) {
+    try {
+        sessionStorage.setItem(SESSION_KEY, role);
+    } catch {
+        /* sessionStorage unavailable - demo session just won't survive a refresh */
+    }
+}
+
+export function clearActiveRole() {
+    try {
+        sessionStorage.removeItem(SESSION_KEY);
+    } catch {
+        /* ignore */
+    }
+}
+
+export function getActiveUser() {
+    const role = getActiveRole();
+    return role ? store.users[role] : null;
+}
+
+function requireActiveUser() {
+    const user = getActiveUser();
+    if (!user) throw demoError("You're signed out of this demo session.");
+    return user;
+}
+
+// --- auth ----------------------------------------------------------------
+
+export function demoSignin(email, password) {
+    const match = CREDENTIALS[String(email || "").trim().toLowerCase()];
+    if (!match || match.password !== password) {
+        throw demoError("That email/password combination isn't recognised. Try the demo accounts: student@gmail.com, instructor@gmail.com or admin@gmail.com (password 12345678).");
+    }
+    setActiveRole(match.key);
+    return { user: clone(store.users[match.key]), accessToken: "demo-session-token" };
+}
+
+export function demoRefresh() {
+    const role = getActiveRole();
+    if (!role) throw demoError("No active demo session");
+    return { user: clone(store.users[role]), accessToken: "demo-session-token" };
+}
+
+export function demoLogout() {
+    clearActiveRole();
+}
+
+// --- users -----------------------------------------------------------------
+
+export function demoGetMe() {
+    return clone(requireActiveUser());
+}
+
+export function demoUpdateMe({ name, phone }) {
+    const user = requireActiveUser();
+    if (name) user.name = name;
+    if (phone !== undefined) user.phone = phone;
+    return clone(user);
+}
+
+export function demoListUsers() {
+    return { success: true, data: [], pagination: { currentPage: 1, limit: 1, totalRecords: 428, totalPages: 1, hasNextPage: false, hasPreviousPage: false } };
+}
+
+// --- categories --------------------------------------------------------
+
+export function demoListCategories() {
+    return clone(store.categories);
+}
+
+export function demoCreateCategory({ name, description }) {
+    const category = { id: genId(), name, description: description || null };
+    store.categories.push(category);
+    return clone(category);
+}
+
+export function demoUpdateCategory(id, { name, description }) {
+    const category = store.categories.find((c) => c.id === Number(id));
+    if (!category) throw demoError("Category not found");
+    if (name) category.name = name;
+    if (description !== undefined) category.description = description;
+    return clone(category);
+}
+
+export function demoDeleteCategory(id) {
+    const inUse = store.courses.some((c) => c.category_id === Number(id));
+    if (inUse) throw demoError("This category is still used by a course and can't be deleted.");
+    store.categories = store.categories.filter((c) => c.id !== Number(id));
+    return { success: true };
+}
+
+// --- courses -------------------------------------------------------------
+
+function courseFields({ title, categoryId, level, durationText, description, outcomes, prerequisites, targetAudience }, ownerId, ownerName) {
+    const category = store.categories.find((c) => c.id === Number(categoryId));
+    return {
+        title,
+        slug: slugify(title),
+        description: description || "",
+        category_id: Number(categoryId) || null,
+        category_name: category?.name || "General",
+        instructor_id: ownerId,
+        instructor_name: ownerName,
+        level: level || "beginner",
+        duration_text: durationText || "",
+        thumbnail_url: null,
+        status: "draft",
+        outcomes: outcomes || [],
+        prerequisites: prerequisites || [],
+        target_audience: targetAudience || [],
+        curriculum: [],
+        rejection_reason: null
+    };
+}
+
+function slugify(title) {
+    const base = String(title).toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+    let slug = base;
+    let n = 1;
+    while (store.courses.some((c) => c.slug === slug)) slug = `${base}-${n++}`;
+    return slug;
+}
+
+export function demoGetAllCourses() {
+    return clone(store.courses);
+}
+
+export function demoListMyCourses(params) {
+    const user = requireActiveUser();
+    let items = store.courses.filter((c) => c.instructor_id === user.id);
+    if (params?.status) items = items.filter((c) => c.status === params.status);
+    if (params?.search) {
+        const term = params.search.toLowerCase();
+        items = items.filter((c) => c.title.toLowerCase().includes(term));
+    }
+    return paginate(items, params);
+}
+
+export function demoListCoursesForAdmin(params) {
+    let items = demoGetAllCourses();
+    if (params?.status) items = items.filter((c) => c.status === params.status);
+    if (params?.search) {
+        const term = params.search.toLowerCase();
+        items = items.filter((c) => c.title.toLowerCase().includes(term));
+    }
+    return paginate(items, params);
+}
+
+export function demoGetCourseBySlug(slug) {
+    const course = store.courses.find((c) => c.slug === slug);
+    if (!course) throw demoError("Course not found");
+    return clone(course);
+}
+
+function findCourseById(id) {
+    const course = store.courses.find((c) => c.id === Number(id));
+    if (!course) throw demoError("Course not found");
+    return course;
+}
+
+export function demoCreateCourse(fields) {
+    const user = requireActiveUser();
+    const course = { id: genId(), ...courseFields(fields, user.id, user.name) };
+    store.courses.push(course);
+    return clone(course);
+}
+
+export function demoUpdateCourse(id, fields) {
+    const course = findCourseById(id);
+    const category = store.categories.find((c) => c.id === Number(fields.categoryId));
+    Object.assign(course, {
+        title: fields.title ?? course.title,
+        description: fields.description ?? course.description,
+        category_id: fields.categoryId ? Number(fields.categoryId) : course.category_id,
+        category_name: category?.name || course.category_name,
+        level: fields.level ?? course.level,
+        duration_text: fields.durationText ?? course.duration_text,
+        outcomes: fields.outcomes ?? course.outcomes,
+        prerequisites: fields.prerequisites ?? course.prerequisites,
+        target_audience: fields.targetAudience ?? course.target_audience
+    });
+    return clone(course);
+}
+
+export function demoSubmitCourseForReview(id) {
+    const course = findCourseById(id);
+    course.status = "pending_review";
+    return clone(course);
+}
+
+export function demoPublishCourse(id) {
+    const course = findCourseById(id);
+    course.status = "published";
+    course.rejection_reason = null;
+    return clone(course);
+}
+
+export function demoRejectCourse(id, reason) {
+    const course = findCourseById(id);
+    course.status = "rejected";
+    course.rejection_reason = reason;
+    return clone(course);
+}
+
+export function demoArchiveCourse(id) {
+    const course = findCourseById(id);
+    course.status = "archived";
+    return clone(course);
+}
+
+export function demoRestoreCourse(id) {
+    const course = findCourseById(id);
+    course.status = "published";
+    return clone(course);
+}
+
+function findCourseByModuleId(moduleId) {
+    const course = store.courses.find((c) => c.curriculum.some((m) => m.id === Number(moduleId)));
+    if (!course) throw demoError("Module not found");
+    return course;
+}
+
+function findCourseByLessonId(lessonId) {
+    const course = store.courses.find((c) => c.curriculum.some((m) => m.lessons.some((l) => l.id === Number(lessonId))));
+    if (!course) throw demoError("Lesson not found");
+    return course;
+}
+
+export function demoCreateModule(courseId, { title }) {
+    const course = findCourseById(courseId);
+    const module = { id: genId(), title, lessons: [] };
+    course.curriculum.push(module);
+    return clone(module);
+}
+
+export function demoUpdateModule(id, { title }) {
+    const course = findCourseByModuleId(id);
+    const module = course.curriculum.find((m) => m.id === Number(id));
+    module.title = title;
+    return clone(module);
+}
+
+export function demoDeleteModule(id) {
+    const course = findCourseByModuleId(id);
+    course.curriculum = course.curriculum.filter((m) => m.id !== Number(id));
+    return { success: true };
+}
+
+export function demoCreateLesson(moduleId, { title, description }) {
+    const course = findCourseByModuleId(moduleId);
+    const module = course.curriculum.find((m) => m.id === Number(moduleId));
+    const lesson = { id: genId(), title, description: description || "", status: "draft", video_url: null };
+    module.lessons.push(lesson);
+    return clone(lesson);
+}
+
+export function demoUpdateLesson(id, { title, description }) {
+    const course = findCourseByLessonId(id);
+    const lesson = course.curriculum.flatMap((m) => m.lessons).find((l) => l.id === Number(id));
+    if (title !== undefined) lesson.title = title;
+    if (description !== undefined) lesson.description = description;
+    return clone(lesson);
+}
+
+export function demoDeleteLesson(id) {
+    const course = findCourseByLessonId(id);
+    course.curriculum.forEach((m) => {
+        m.lessons = m.lessons.filter((l) => l.id !== Number(id));
+    });
+    return { success: true };
+}
+
+export function demoToggleLessonPublish(id) {
+    const course = findCourseByLessonId(id);
+    const lesson = course.curriculum.flatMap((m) => m.lessons).find((l) => l.id === Number(id));
+    lesson.status = lesson.status === "published" ? "draft" : "published";
+    return clone(lesson);
+}
+
+// --- instructor applications --------------------------------------------
+
+export function demoApplyAsInstructor(fields) {
+    const user = requireActiveUser();
+    const application = {
+        id: genId(),
+        user_id: user.id,
+        applicant_name: user.name,
+        applicant_email: user.email,
+        applicant_avatar_url: user.avatarUrl || null,
+        qualification: fields.qualification || "",
+        experience: fields.experience || "",
+        expertise: fields.expertise || "",
+        resume_url: null,
+        status: "pending",
+        created_at: nowIso()
+    };
+    store.instructorApplications.push(application);
+    return clone(application);
+}
+
+export function demoListApplications(params) {
+    let items = store.instructorApplications;
+    if (params?.status) items = items.filter((a) => a.status === params.status);
+    return paginate(items, params);
+}
+
+export function demoApproveApplication(id) {
+    const app = store.instructorApplications.find((a) => a.id === Number(id));
+    if (!app) throw demoError("Application not found");
+    app.status = "approved";
+    return clone(app);
+}
+
+export function demoRejectApplication(id, reason) {
+    const app = store.instructorApplications.find((a) => a.id === Number(id));
+    if (!app) throw demoError("Application not found");
+    app.status = "rejected";
+    app.rejection_reason = reason;
+    return clone(app);
+}
+
+// --- enrollments -----------------------------------------------------------
+
+export function demoEnrollInCourse(courseId) {
+    const user = requireActiveUser();
+    const course = findCourseById(courseId);
+    const existing = store.enrollments.find((e) => e.student_id === user.id && e.course_id === course.id);
+    if (existing) return clone(existing);
+    const enrollment = {
+        id: genId(),
+        student_id: user.id,
+        student_name: user.name,
+        student_email: user.email,
+        course_id: course.id,
+        course_title: course.title,
+        status: "approved",
+        enrolled_at: nowIso(),
+        approved_at: nowIso(),
+        created_at: nowIso()
+    };
+    store.enrollments.push(enrollment);
+    store.lessonProgress[enrollment.id] = {};
+    return clone(enrollment);
+}
+
+export function demoListMyEnrollments(params) {
+    const user = requireActiveUser();
+    const items = store.enrollments.filter((e) => e.student_id === user.id);
+    return paginate(items, params);
+}
+
+function publishedLessonsOf(course) {
+    return course.curriculum.flatMap((m) => m.lessons).filter((l) => l.status === undefined || l.status === "published");
+}
+
+export function demoListCourseEnrollments(courseId, params) {
+    const course = findCourseById(courseId);
+    const lessons = publishedLessonsOf(course);
+    let items = store.enrollments
+        .filter((e) => e.course_id === Number(courseId))
+        .map((e) => {
+            const progress = store.lessonProgress[e.id] || {};
+            const completed = lessons.filter((l) => progress[l.id] === "completed").length;
+            return { ...e, percent_complete: lessons.length ? Math.round((completed / lessons.length) * 100) : 0 };
+        });
+    if (params?.status) items = items.filter((e) => e.status === params.status);
+    return paginate(items, params);
+}
+
+function findEnrollmentById(id) {
+    const enrollment = store.enrollments.find((e) => e.id === Number(id));
+    if (!enrollment) throw demoError("Enrollment not found");
+    return enrollment;
+}
+
+export function demoApproveEnrollment(id) {
+    const enrollment = findEnrollmentById(id);
+    if (enrollment.status !== "pending") throw demoError("Only a pending enrollment can be approved");
+    enrollment.status = "approved";
+    enrollment.approved_at = nowIso();
+    return clone(enrollment);
+}
+
+export function demoRejectEnrollment(id, reason) {
+    const enrollment = findEnrollmentById(id);
+    if (enrollment.status !== "pending") throw demoError("Only a pending enrollment can be rejected");
+    enrollment.status = "rejected";
+    enrollment.rejection_reason = reason || null;
+    return clone(enrollment);
+}
+
+export function demoCompleteLesson(lessonId) {
+    const user = requireActiveUser();
+    const course = findCourseByLessonId(lessonId);
+    const enrollment = store.enrollments.find((e) => e.student_id === user.id && e.course_id === course.id);
+    if (!enrollment) throw demoError("You must be enrolled in this course to track progress");
+    const progress = store.lessonProgress[enrollment.id] || (store.lessonProgress[enrollment.id] = {});
+    progress[Number(lessonId)] = "completed";
+
+    const allLessons = course.curriculum.flatMap((m) => m.lessons);
+    const completed = allLessons.filter((l) => progress[l.id] === "completed").length;
+    if (allLessons.length > 0 && completed >= allLessons.length && enrollment.status !== "completed") {
+        enrollment.status = "completed";
+        if (!store.certificates.some((c) => c.course_id === course.id && c.student_id === user.id)) {
+            store.certificates.push({
+                id: genId(),
+                course_id: course.id,
+                student_id: user.id,
+                certificate_number: `MA-DEMO-${genId()}`,
+                pdf_url: "#",
+                issued_at: nowIso(),
+                course_title: course.title,
+                student_name: user.name,
+                student_email: user.email
+            });
+        }
+    }
+    return { enrollment: clone(enrollment), percentComplete: allLessons.length ? Math.round((completed / allLessons.length) * 100) : 0 };
+}
+
+export function demoGetEnrollmentProgress(enrollmentId) {
+    const enrollment = store.enrollments.find((e) => e.id === Number(enrollmentId));
+    if (!enrollment) throw demoError("Enrollment not found");
+    const course = findCourseById(enrollment.course_id);
+    const progress = store.lessonProgress[enrollment.id] || {};
+    const lessons = course.curriculum.flatMap((m) =>
+        m.lessons.map((l) => ({ lesson_id: l.id, module_id: m.id, title: l.title, status: progress[l.id] === "completed" ? "completed" : "not_started" }))
+    );
+    const completed = lessons.filter((l) => l.status === "completed").length;
+    return { percentComplete: lessons.length ? Math.round((completed / lessons.length) * 100) : 0, lessons };
+}
+
+// --- tasks -----------------------------------------------------------------
+
+export function demoListCourseTasks(courseId, params) {
+    const items = store.tasks[Number(courseId)] || [];
+    return paginate(items, params);
+}
+
+export function demoCreateTask(courseId, { title, description, totalMarks, dueDate }) {
+    const task = { id: genId(), course_id: Number(courseId), title, description: description || "", total_marks: totalMarks ? Number(totalMarks) : null, due_date: dueDate || null, attachment_url: null, created_at: nowIso() };
+    (store.tasks[Number(courseId)] = store.tasks[Number(courseId)] || []).push(task);
+    return clone(task);
+}
+
+function findTask(id) {
+    for (const list of Object.values(store.tasks)) {
+        const task = list.find((t) => t.id === Number(id));
+        if (task) return task;
+    }
+    throw demoError("Task not found");
+}
+
+export function demoUpdateTask(id, { title, description, totalMarks, dueDate }) {
+    const task = findTask(id);
+    if (title !== undefined) task.title = title;
+    if (description !== undefined) task.description = description;
+    if (totalMarks !== undefined) task.total_marks = totalMarks ? Number(totalMarks) : null;
+    if (dueDate !== undefined) task.due_date = dueDate || null;
+    return clone(task);
+}
+
+export function demoDeleteTask(id) {
+    for (const key of Object.keys(store.tasks)) {
+        store.tasks[key] = store.tasks[key].filter((t) => t.id !== Number(id));
+    }
+    delete store.submissions[Number(id)];
+    return { success: true };
+}
+
+export function demoSubmitTask(taskId, { description }) {
+    const user = requireActiveUser();
+    const submission = { id: genId(), task_id: Number(taskId), student_id: user.id, student_name: user.name, description: description || "", attachment_url: null, obtained_marks: null, submitted_at: nowIso() };
+    (store.submissions[Number(taskId)] = store.submissions[Number(taskId)] || []).push(submission);
+    return clone(submission);
+}
+
+export function demoListSubmissions(taskId, params) {
+    const items = store.submissions[Number(taskId)] || [];
+    return paginate(items, params);
+}
+
+export function demoGradeSubmission(taskId, submissionId, obtainedMarks) {
+    const list = store.submissions[Number(taskId)] || [];
+    const submission = list.find((s) => s.id === Number(submissionId));
+    if (!submission) throw demoError("Submission not found");
+    submission.obtained_marks = Number(obtainedMarks);
+    return clone(submission);
+}
+
+// --- certificates ------------------------------------------------------
+
+export function demoListMyCertificates(params) {
+    const user = requireActiveUser();
+    const items = store.certificates.filter((c) => c.student_id === user.id);
+    return paginate(items, params);
+}
+
+export function demoGenerateCertificates(courseId) {
+    const course = findCourseById(courseId);
+    const eligible = store.enrollments.filter((e) => e.course_id === course.id && e.status === "completed" && !store.certificates.some((c) => c.course_id === course.id && c.student_id === e.student_id));
+    const generated = eligible.map((e) => {
+        const student = Object.values(store.users).find((u) => u.id === e.student_id) || { name: "Student", email: "" };
+        const cert = { id: genId(), course_id: course.id, student_id: e.student_id, certificate_number: `MA-DEMO-${genId()}`, pdf_url: "#", issued_at: nowIso(), course_title: course.title, student_name: student.name, student_email: student.email };
+        store.certificates.push(cert);
+        return cert;
+    });
+    return { data: clone(generated), message: generated.length ? undefined : "No newly-eligible students to certify" };
+}
+
+export function demoListAllCertificates(params) {
+    let items = store.certificates;
+    if (params?.search) {
+        const term = params.search.toLowerCase();
+        items = items.filter((c) => c.student_name.toLowerCase().includes(term) || c.course_title.toLowerCase().includes(term) || c.certificate_number.toLowerCase().includes(term));
+    }
+    return paginate(items, params);
+}
+
+// --- contact messages (admin) --------------------------------------------
+
+export function demoListContactMessages(params) {
+    let items = store.contactMessages;
+    if (params?.status) items = items.filter((m) => m.status === params.status);
+    return paginate(items, params);
+}
+
+export function demoMarkContactMessageRead(id) {
+    const message = store.contactMessages.find((m) => m.id === Number(id));
+    if (!message) throw demoError("Message not found");
+    message.status = "read";
+    return clone(message);
+}
+
+export function demoDeleteContactMessage(id) {
+    store.contactMessages = store.contactMessages.filter((m) => m.id !== Number(id));
+    return { success: true };
+}
+
+export function demoReplyToContactMessage(id) {
+    const message = store.contactMessages.find((m) => m.id === Number(id));
+    if (message) message.status = "read";
+    return { success: true, message: "Reply sent (demo mode - no real email was sent since the backend isn't running)." };
+}
+
+// --- notifications -----------------------------------------------------
+
+export function demoListNotifications(params) {
+    const user = requireActiveUser();
+    let items = store.notifications[user.role] || [];
+    if (params?.unread === "true") items = items.filter((n) => !n.is_read);
+    return paginate(items, params);
+}
+
+export function demoMarkNotificationRead(id) {
+    const user = requireActiveUser();
+    const list = store.notifications[user.role] || [];
+    const item = list.find((n) => n.id === Number(id));
+    if (item) item.is_read = true;
+    return clone(item);
+}
+
+// --- platform stats (admin overview) --------------------------------------
+
+export function demoGetPlatformStats() {
+    return clone(DEMO_PLATFORM_STATS);
+}

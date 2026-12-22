@@ -1,0 +1,204 @@
+import { useCallback, useEffect, useState } from "react";
+import * as categoriesApi from "../../api/categories.js";
+import { apiErrorMessage } from "../../api/client.js";
+import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
+import Button from "../../components/Button.jsx";
+import Modal from "../../components/Modal.jsx";
+import ConfirmDialog from "../../components/ConfirmDialog.jsx";
+import Breadcrumbs from "../../components/Breadcrumbs.jsx";
+import FormField, { inputClass } from "../../components/FormField.jsx";
+
+export default function AdminCategories() {
+    const [categories, setCategories] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [search, setSearch] = useState("");
+    const [formTarget, setFormTarget] = useState(null); // null = closed, {} = add, {id,...} = edit
+    const [deleteTarget, setDeleteTarget] = useState(null);
+    const [deleting, setDeleting] = useState(false);
+
+    const load = useCallback(async () => {
+        setIsLoading(true);
+        setError("");
+        try {
+            setCategories(await categoriesApi.listCategories());
+        } catch (err) {
+            setError(apiErrorMessage(err));
+        } finally {
+            setIsLoading(false);
+        }
+    }, []);
+    useEffect(() => {
+        load();
+    }, [load]);
+
+    const confirmDelete = async () => {
+        setDeleting(true);
+        try {
+            await categoriesApi.deleteCategory(deleteTarget.id);
+            setDeleteTarget(null);
+            await load();
+        } catch (err) {
+            alert(apiErrorMessage(err));
+        } finally {
+            setDeleting(false);
+        }
+    };
+
+    if (isLoading) return <LoadingSpinner />;
+
+    const visible = categories.filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase()));
+
+    return (
+        <div>
+            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Categories" }]} />
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+                <div>
+                    <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Categories</h2>
+                    <p className="mt-1 text-sm text-[#6b7589]">Create and maintain the topics used across the course catalogue.</p>
+                </div>
+                <Button tone="admin" onClick={() => setFormTarget({})}>
+                    + Add category
+                </Button>
+            </div>
+
+            {error && (
+                <div className="mb-4">
+                    <ErrorState message={error} onRetry={load} />
+                </div>
+            )}
+
+            <div className="mb-4">
+                <input
+                    className={`${inputClass} max-w-xs`}
+                    placeholder="Search categories..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    aria-label="Search categories"
+                />
+            </div>
+
+            {visible.length === 0 ? (
+                <EmptyState title={search ? "No categories match your search" : "No categories yet"} />
+            ) : (
+                <div className="overflow-hidden rounded-2xl border border-[#e9ebf1] bg-white">
+                    {/* Table on sm+ screens */}
+                    <table className="hidden w-full text-left text-sm sm:table">
+                        <thead>
+                            <tr className="border-b border-[#f0f1f5] bg-[#fafbfc] text-xs font-semibold uppercase tracking-wide text-[#8a94a6]">
+                                <th className="px-5 py-3">Name</th>
+                                <th className="px-5 py-3">Description</th>
+                                <th className="px-5 py-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {visible.map((category) => (
+                                <tr key={category.id} className="border-b border-[#f0f1f5] last:border-0 hover:bg-[#fafbfc]">
+                                    <td className="px-5 py-4 font-semibold text-[#2c3752]">{category.name}</td>
+                                    <td className="px-5 py-4 text-[#6b7589]">{category.description || "—"}</td>
+                                    <td className="px-5 py-4">
+                                        <div className="flex justify-end gap-2">
+                                            <Button tone="admin" variant="secondary" onClick={() => setFormTarget(category)}>
+                                                Edit
+                                            </Button>
+                                            <button className="rounded-full px-4 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50" onClick={() => setDeleteTarget(category)}>
+                                                Delete
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+
+                    {/* Stacked cards on mobile */}
+                    <div className="divide-y divide-[#f0f1f5] sm:hidden">
+                        {visible.map((category) => (
+                            <div key={category.id} className="p-4">
+                                <p className="font-semibold text-[#2c3752]">{category.name}</p>
+                                <p className="mt-1 text-sm text-[#8a94a6]">{category.description || "No description"}</p>
+                                <div className="mt-3 flex gap-2">
+                                    <Button tone="admin" variant="secondary" onClick={() => setFormTarget(category)}>
+                                        Edit
+                                    </Button>
+                                    <button className="rounded-full px-4 py-2 text-sm font-semibold text-rose-600 hover:bg-rose-50" onClick={() => setDeleteTarget(category)}>
+                                        Delete
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            )}
+
+            <CategoryFormModal target={formTarget} onClose={() => setFormTarget(null)} onSaved={load} />
+
+            <ConfirmDialog
+                tone="admin"
+                open={Boolean(deleteTarget)}
+                onClose={() => setDeleteTarget(null)}
+                onConfirm={confirmDelete}
+                busy={deleting}
+                title="Delete this category?"
+                description={deleteTarget ? `"${deleteTarget.name}" can't be deleted if any course still uses it.` : ""}
+                confirmLabel="Delete"
+            />
+        </div>
+    );
+}
+
+function CategoryFormModal({ target, onClose, onSaved }) {
+    const [name, setName] = useState("");
+    const [description, setDescription] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState("");
+
+    const open = Boolean(target);
+    const isEdit = Boolean(target?.id);
+
+    useEffect(() => {
+        if (target) {
+            setName(target.name || "");
+            setDescription(target.description || "");
+            setError("");
+        }
+    }, [target]);
+
+    const submit = async (event) => {
+        event.preventDefault();
+        setSaving(true);
+        setError("");
+        try {
+            if (isEdit) await categoriesApi.updateCategory(target.id, { name: name.trim(), description: description.trim() });
+            else await categoriesApi.createCategory({ name: name.trim(), description: description.trim() });
+            await onSaved();
+            onClose();
+        } catch (err) {
+            setError(apiErrorMessage(err));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Modal open={open} onClose={onClose} title={isEdit ? "Edit category" : "Add category"} maxWidth="max-w-md">
+            <form onSubmit={submit}>
+                {error && <p className="mb-4 text-sm font-medium text-rose-600">{error}</p>}
+                <FormField label="Category name">
+                    <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} autoFocus />
+                </FormField>
+                <FormField label="Description (optional)">
+                    <textarea className={inputClass} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} />
+                </FormField>
+                <div className="mt-6 flex justify-end gap-2">
+                    <Button tone="admin" type="button" variant="secondary" onClick={onClose} disabled={saving}>
+                        Cancel
+                    </Button>
+                    <Button tone="admin" type="submit" disabled={saving}>
+                        {saving ? "Saving..." : isEdit ? "Save changes" : "Add category"}
+                    </Button>
+                </div>
+            </form>
+        </Modal>
+    );
+}
