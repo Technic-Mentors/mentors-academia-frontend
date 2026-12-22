@@ -66,3 +66,15 @@ export const getEnrollmentProgress = (enrollmentId) =>
             if (!isOffline(err)) throw err;
             return demoStore.demoGetEnrollmentProgress(enrollmentId);
         });
+
+// A heartbeat the course player pings roughly once a minute while open, to
+// credit study time toward the course's duration requirement (if it has
+// one) - see checkAndMaybeIssueCertificate on the backend.
+export const trackTime = (enrollmentId) =>
+    api
+        .post(`/enrollments/${enrollmentId}/track-time`)
+        .then((r) => r.data.data)
+        .catch((err) => {
+            if (!isOffline(err)) throw err;
+            return demoStore.demoTrackTime(enrollmentId);
+        });

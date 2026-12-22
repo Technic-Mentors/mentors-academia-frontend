@@ -72,7 +72,7 @@ export const DEMO_INSTRUCTORS = [
 const findInstructor = (id) => DEMO_INSTRUCTORS.find((i) => i.id === id);
 const findCategory = (id) => DEMO_CATEGORIES.find((c) => c.id === id);
 
-function course({ id, slug, title, description, categoryId, instructorId, level, duration, photo, outcomes, prerequisites, audience, modules }) {
+function course({ id, slug, title, description, categoryId, instructorId, level, duration, durationHours, photo, outcomes, prerequisites, audience, modules }) {
     return {
         id,
         slug,
@@ -84,6 +84,7 @@ function course({ id, slug, title, description, categoryId, instructorId, level,
         instructor_name: findInstructor(instructorId).name,
         level,
         duration_text: duration,
+        duration_hours: durationHours || null,
         thumbnail_url: unsplash(photo),
         status: "published",
         outcomes,
@@ -148,6 +149,7 @@ export const DEMO_COURSES = [
         instructorId: 106,
         level: "intermediate",
         duration: "6 weeks",
+        durationHours: 0.1, // kept small (a few minutes) so the demo/offline study-time gate is actually reachable while testing
         photo: "photo-1517180102446-f3ece451e9d8",
         outcomes: ["Write modern ES6+ JavaScript confidently", "Build component-based UIs with React", "Manage state across an application", "Structure a front-end project the right way"],
         prerequisites: ["Basic HTML, CSS and JavaScript"],

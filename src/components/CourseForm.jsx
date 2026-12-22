@@ -18,6 +18,7 @@ const emptyFields = {
     categoryId: "",
     level: "beginner",
     durationText: "",
+    durationHours: "",
     description: "",
     outcomes: "",
     prerequisites: "",
@@ -42,6 +43,7 @@ export default function CourseForm({ tone = "default", course, onSaved, onCancel
                   categoryId: String(course.category_id),
                   level: course.level,
                   durationText: course.duration_text || "",
+                  durationHours: course.duration_hours ?? "",
                   description: course.description || "",
                   outcomes: joinLines(course.outcomes),
                   prerequisites: joinLines(course.prerequisites),
@@ -114,7 +116,21 @@ export default function CourseForm({ tone = "default", course, onSaved, onCancel
                 </select>
             </FormField>
             <FormField label="Duration">
-                <input className={inputClass} value={fields.durationText} onChange={update("durationText")} />
+                <input className={inputClass} value={fields.durationText} onChange={update("durationText")} placeholder="e.g. 6 weeks" />
+            </FormField>
+            <FormField label="Estimated study time (hours, optional)">
+                <input
+                    type="number"
+                    min="0.5"
+                    step="0.5"
+                    className={inputClass}
+                    value={fields.durationHours}
+                    onChange={update("durationHours")}
+                    placeholder="e.g. 8"
+                />
+                <span className="mt-1.5 block text-[11px] text-[#929c93]">
+                    If set, a student must spend at least this much time in the course before their certificate is issued.
+                </span>
             </FormField>
             <FormField label="Description">
                 <textarea className={inputClass} rows={4} value={fields.description} onChange={update("description")} />

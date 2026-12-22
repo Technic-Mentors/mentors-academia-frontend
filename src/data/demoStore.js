@@ -641,7 +641,9 @@ function maybeCompleteEnrollment(enrollment, course) {
     const progress = store.lessonProgress[enrollment.id] || {};
     const allLessons = course.curriculum.flatMap((m) => m.lessons);
     const completed = allLessons.filter((l) => progress[l.id] === "completed").length;
-    if (allLessons.length > 0 && completed >= allLessons.length && allQuizzesPassedForCourse(course, enrollment.student_id)) {
+    const requiredMinutes = course.duration_hours ? Math.round(course.duration_hours * 60) : 0;
+    const enoughTimeSpent = (enrollment.time_spent_minutes || 0) >= requiredMinutes;
+    if (allLessons.length > 0 && completed >= allLessons.length && allQuizzesPassedForCourse(course, enrollment.student_id) && enoughTimeSpent) {
         enrollment.status = "completed";
         if (!store.certificates.some((c) => c.course_id === course.id && c.student_id === enrollment.student_id)) {
             const student = Object.values(store.users).find((u) => u.id === enrollment.student_id) || {
@@ -695,7 +697,36 @@ export function demoGetEnrollmentProgress(enrollmentId) {
         }))
     );
     const completed = lessons.filter((l) => l.status === "completed").length;
-    return { percentComplete: lessons.length ? Math.round((completed / lessons.length) * 100) : 0, lessons };
+    return {
+        percentComplete: lessons.length ? Math.round((completed / lessons.length) * 100) : 0,
+        lessons,
+        timeSpentMinutes: enrollment.time_spent_minutes || 0,
+        requiredMinutes: course.duration_hours ? Math.round(course.duration_hours * 60) : null
+    };
+}
+
+// A heartbeat the course player pings roughly once a minute while open,
+// mirroring the real backend's rate limit (one credited minute per ~55
+// real seconds) so the demo behaves identically to the live feature.
+export function demoTrackTime(enrollmentId) {
+    const enrollment = store.enrollments.find((e) => e.id === Number(enrollmentId));
+    if (!enrollment) throw demoError("Enrollment not found");
+    if (!["approved", "completed"].includes(enrollment.status)) {
+        throw demoError("This enrollment isn't active");
+    }
+
+    const lastTracked = enrollment.last_tracked_at ? new Date(enrollment.last_tracked_at).getTime() : 0;
+    if (Date.now() - lastTracked < 55_000) {
+        return { timeSpentMinutes: enrollment.time_spent_minutes || 0 };
+    }
+
+    enrollment.time_spent_minutes = (enrollment.time_spent_minutes || 0) + 1;
+    enrollment.last_tracked_at = nowIso();
+
+    const course = findCourseById(enrollment.course_id);
+    maybeCompleteEnrollment(enrollment, course);
+
+    return { timeSpentMinutes: enrollment.time_spent_minutes };
 }
 
 // --- quizzes -----------------------------------------------------------------
@@ -1000,4 +1031,15 @@ export function demoMarkNotificationRead(id) {
 
 export function demoGetPlatformStats() {
     return clone(DEMO_PLATFORM_STATS);
+}
+
+const DEMO_ACTIVITY = [
+    { id: 1, message: "New instructor application received from Maria Gomez", created_at: daysAgo(3) },
+    { id: 2, message: "Contact message received from a user", created_at: daysAgo(1) },
+    { id: 3, message: "Contact message received from a user", created_at: daysAgo(6) },
+    { id: 4, message: "Demo Student enrolled in a course", created_at: daysAgo(10) }
+];
+
+export function demoGetRecentActivity(limit = 10) {
+    return clone(DEMO_ACTIVITY.slice(0, limit));
 }

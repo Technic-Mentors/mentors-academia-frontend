@@ -10,3 +10,12 @@ export const getPlatformStats = () =>
             if (!isOffline(err)) throw err;
             return demoStore.demoGetPlatformStats();
         });
+
+export const getRecentActivity = (limit = 10) =>
+    api
+        .get("/platform/activity", { params: { limit } })
+        .then((r) => r.data.data)
+        .catch((err) => {
+            if (!isOffline(err)) throw err;
+            return demoStore.demoGetRecentActivity(limit);
+        });

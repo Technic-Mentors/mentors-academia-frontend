@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from "react";
 import { useParams } from "react-router-dom";
-import { getEnrollmentProgress, completeLesson } from "../../api/enrollments.js";
+import { getEnrollmentProgress, completeLesson, trackTime } from "../../api/enrollments.js";
 import * as quizzesApi from "../../api/quizzes.js";
 import { LoadingSpinner, ErrorState } from "../../components/Feedback.jsx";
 import { apiErrorMessage } from "../../api/client.js";
@@ -26,6 +26,20 @@ export default function CoursePlayer() {
     useEffect(() => {
         load();
     }, [load]);
+
+    // Credits study time toward the course's duration requirement (if it has
+    // one) while this page is open and visible - roughly once a minute, to
+    // match the backend's own rate limit.
+    useEffect(() => {
+        const ping = () => {
+            if (document.visibilityState !== "visible") return;
+            trackTime(enrollmentId)
+                .then(load)
+                .catch(() => {});
+        };
+        const interval = setInterval(ping, 60000);
+        return () => clearInterval(interval);
+    }, [enrollmentId, load]);
 
     const markComplete = async (lessonId) => {
         setCompleting(true);
@@ -56,6 +70,28 @@ export default function CoursePlayer() {
                 <div className="h-2 w-full rounded-full bg-[#eef2ed]">
                     <div className="h-2 rounded-full bg-[#52765b]" style={{ width: `${progress.percentComplete}%` }} />
                 </div>
+
+                {progress.requiredMinutes != null && (
+                    <div className="mt-3">
+                        <div className="mb-1 flex justify-between text-sm text-[#4a564c]">
+                            <span>Study time</span>
+                            <span>
+                                {formatMinutes(progress.timeSpentMinutes)} / {formatMinutes(progress.requiredMinutes)}
+                            </span>
+                        </div>
+                        <div className="h-2 w-full rounded-full bg-[#eef2ed]">
+                            <div
+                                className="h-2 rounded-full bg-[#7c6fd1]"
+                                style={{ width: `${Math.min(100, Math.round((progress.timeSpentMinutes / Math.max(progress.requiredMinutes, 1)) * 100))}%` }}
+                            />
+                        </div>
+                        {progress.percentComplete === 100 && progress.timeSpentMinutes < progress.requiredMinutes && (
+                            <p className="mt-1.5 text-xs text-[#8a948b]">
+                                Keep this page open to log study time - your certificate is issued once you reach the required time.
+                            </p>
+                        )}
+                    </div>
+                )}
             </div>
 
             <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
@@ -121,6 +157,14 @@ export default function CoursePlayer() {
             </div>
         </div>
     );
+}
+
+function formatMinutes(minutes) {
+    const total = Math.max(0, Math.round(minutes || 0));
+    const hours = Math.floor(total / 60);
+    const mins = total % 60;
+    if (hours === 0) return `${mins}m`;
+    return mins === 0 ? `${hours}h` : `${hours}h ${mins}m`;
 }
 
 function groupByModule(lessons) {
