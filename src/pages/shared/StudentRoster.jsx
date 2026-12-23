@@ -1,14 +1,16 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useParams, useOutletContext } from "react-router-dom";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
 import * as enrollmentsApi from "../../api/enrollments.js";
 import { apiErrorMessage } from "../../api/client.js";
+import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import Pill from "../../components/Pill.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import PromptDialog from "../../components/PromptDialog.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
+import Modal from "../../components/Modal.jsx";
 
 const STATUS_TONE = {
     pending: "warning",
@@ -34,6 +36,7 @@ const STATUS_LABEL = {
  * way an instructor manages their own.
  */
 export default function StudentRoster({ tone = "default", breadcrumbs }) {
+    const toast = useToast();
     const routeParams = useParams();
     const outlet = useOutletContext();
     const courseId = outlet?.course?.id ?? routeParams.courseId;
@@ -41,13 +44,26 @@ export default function StudentRoster({ tone = "default", breadcrumbs }) {
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(fetcher, {}, [courseId]);
     const [rejectTarget, setRejectTarget] = useState(null);
     const [rejecting, setRejecting] = useState(false);
+    const [detailTarget, setDetailTarget] = useState(null);
+    const [detail, setDetail] = useState(null);
+    const [detailError, setDetailError] = useState("");
+
+    useEffect(() => {
+        if (!detailTarget) return;
+        setDetail(null);
+        setDetailError("");
+        enrollmentsApi
+            .getEnrollmentProgress(detailTarget.id)
+            .then(setDetail)
+            .catch((err) => setDetailError(apiErrorMessage(err)));
+    }, [detailTarget]);
 
     const approve = async (id) => {
         try {
             await enrollmentsApi.approveEnrollment(id);
             refetch();
         } catch (err) {
-            alert(apiErrorMessage(err));
+            toast.error(apiErrorMessage(err));
         }
     };
 
@@ -58,7 +74,7 @@ export default function StudentRoster({ tone = "default", breadcrumbs }) {
             setRejectTarget(null);
             refetch();
         } catch (err) {
-            alert(apiErrorMessage(err));
+            toast.error(apiErrorMessage(err));
         } finally {
             setRejecting(false);
         }
@@ -98,13 +114,17 @@ export default function StudentRoster({ tone = "default", breadcrumbs }) {
             ) : (
                 <div className="space-y-2">
                     {data.map((enrollment) => (
-                        <div key={enrollment.id} className="rounded-2xl border border-[#e7ece5] bg-white p-4 sm:p-5">
+                        <div
+                            key={enrollment.id}
+                            onClick={() => setDetailTarget(enrollment)}
+                            className="cursor-pointer rounded-2xl border border-[#e7ece5] bg-white p-4 transition hover:-translate-y-0.5 hover:shadow-md hover:shadow-black/5 sm:p-5"
+                        >
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <div className="min-w-0">
                                     <p className="truncate font-semibold text-[#344638]">{enrollment.student_name}</p>
                                     <p className="truncate text-xs text-[#8a948b]">{enrollment.student_email}</p>
                                 </div>
-                                <div className="flex shrink-0 items-center gap-1">
+                                <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
                                     <Pill tone={STATUS_TONE[enrollment.status]}>{STATUS_LABEL[enrollment.status] || enrollment.status}</Pill>
                                     {enrollment.status === "pending" && (
                                         <ActionMenu tone={tone}>
@@ -143,6 +163,65 @@ export default function StudentRoster({ tone = "default", breadcrumbs }) {
                 title={rejectTarget ? `Reject ${rejectTarget.student_name}'s enrollment?` : "Reject enrollment"}
                 label="Reason (optional) - this is sent to the student"
             />
+
+            <Modal open={Boolean(detailTarget)} onClose={() => setDetailTarget(null)} title={detailTarget?.student_name} maxWidth="max-w-lg">
+                {detailTarget && (
+                    <div>
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <p className="text-sm text-[#8a948b]">{detailTarget.student_email}</p>
+                            <Pill tone={STATUS_TONE[detailTarget.status]}>{STATUS_LABEL[detailTarget.status] || detailTarget.status}</Pill>
+                        </div>
+
+                        {detailError && <p className="mt-4 text-sm font-medium text-rose-600">{detailError}</p>}
+
+                        {!detail && !detailError && <LoadingSpinner />}
+
+                        {detail && (
+                            <>
+                                <div className="mt-5">
+                                    <div className="mb-1 flex items-center justify-between text-xs font-semibold text-[#52765b]">
+                                        <span>Course progress</span>
+                                        <span>{detail.percentComplete}%</span>
+                                    </div>
+                                    <div className="h-2 w-full rounded-full bg-[#eef2ed]">
+                                        <div className="h-2 rounded-full bg-[#52765b]" style={{ width: `${detail.percentComplete}%` }} />
+                                    </div>
+                                    {detail.requiredMinutes != null && (
+                                        <p className="mt-2 text-xs text-[#8a948b]">
+                                            Study time: {Math.round(detail.timeSpentMinutes || 0)} / {detail.requiredMinutes} minutes
+                                        </p>
+                                    )}
+                                </div>
+
+                                <p className="mb-2 mt-5 text-xs font-bold uppercase tracking-wide text-[#8a94a6]">Lessons</p>
+                                <ul className="max-h-72 space-y-1 overflow-y-auto">
+                                    {detail.lessons.map((lesson) => (
+                                        <li
+                                            key={lesson.lesson_id}
+                                            className="flex items-center gap-2.5 rounded-lg px-2 py-2 text-sm hover:bg-[#f8faf7]"
+                                        >
+                                            <span
+                                                className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[11px] font-bold ${
+                                                    lesson.status === "completed" ? "bg-[#52765b] text-white" : "bg-[#eef2ed] text-[#6b7a6d]"
+                                                }`}
+                                            >
+                                                {lesson.status === "completed" ? "✓" : "·"}
+                                            </span>
+                                            <span className={`min-w-0 flex-1 truncate ${lesson.status === "completed" ? "text-[#344638]" : "text-[#8a948b]"}`}>
+                                                {lesson.title}
+                                                {lesson.has_quiz && <span className="ml-1.5 text-xs" title="Has a quiz">📝</span>}
+                                            </span>
+                                            {lesson.completed_at && (
+                                                <span className="shrink-0 text-xs text-[#8a948b]">{new Date(lesson.completed_at).toLocaleDateString()}</span>
+                                            )}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </>
+                        )}
+                    </div>
+                )}
+            </Modal>
         </div>
     );
 }

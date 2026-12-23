@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
 import * as contactApi from "../../api/contact.js";
 import { apiErrorMessage } from "../../api/client.js";
+import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import Modal from "../../components/Modal.jsx";
@@ -11,6 +12,8 @@ import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import Pill from "../../components/Pill.jsx";
 import FormField, { inputClass } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
+import DateRangeFilter from "../../components/DateRangeFilter.jsx";
+import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
 
 function truncate(text, max = 70) {
     if (!text) return "";
@@ -18,7 +21,9 @@ function truncate(text, max = 70) {
 }
 
 export default function ContactMessages() {
+    const toast = useToast();
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(contactApi.listContactMessages, { limit: 10 });
+    const [filtersOpen, setFiltersOpen] = useFilterToggle();
     const [viewTarget, setViewTarget] = useState(null);
     const [replyTarget, setReplyTarget] = useState(null);
     const [deleteTarget, setDeleteTarget] = useState(null);
@@ -26,7 +31,7 @@ export default function ContactMessages() {
 
     const markRead = async (id) => {
         try { await contactApi.markContactMessageRead(id); refetch(); }
-        catch (err) { alert(apiErrorMessage(err)); }
+        catch (err) { toast.error(apiErrorMessage(err)); }
     };
 
     const confirmDelete = async () => {
@@ -36,7 +41,7 @@ export default function ContactMessages() {
             setDeleteTarget(null);
             refetch();
         } catch (err) {
-            alert(apiErrorMessage(err));
+            toast.error(apiErrorMessage(err));
         } finally {
             setDeleting(false);
         }
@@ -48,29 +53,41 @@ export default function ContactMessages() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Contact messages" }]} />
-            <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+            <div className="mb-3 flex flex-wrap items-end justify-between gap-4">
                 <div>
                     <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Contact messages</h2>
                     <p className="mt-1 text-sm text-[#6b7589]">Read and manage messages submitted through the public website.</p>
                 </div>
-                <select
-                    aria-label="Filter contact messages"
-                    value={params.status || ""}
-                    onChange={(e) => setFilter("status", e.target.value || undefined)}
-                    className="rounded-full border border-[#e4e7ec] bg-white px-4 py-2.5 text-sm font-medium text-[#44546b] outline-none focus:border-[#F69133]"
-                >
-                    <option value="">All messages</option>
-                    <option value="new">Unread</option>
-                    <option value="read">Read</option>
-                </select>
+                <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
+            </div>
+
+            <div className="mb-4">
+                <SearchFilterBar
+                    open={filtersOpen}
+                    filters={
+                        <>
+                            <select
+                                aria-label="Filter contact messages"
+                                value={params.status || ""}
+                                onChange={(e) => setFilter("status", e.target.value || undefined)}
+                                className="rounded-full border border-[#e4e7ec] bg-white px-3 py-1.5 text-sm font-medium text-[#44546b] outline-none focus:border-[#F69133]"
+                            >
+                                <option value="">All messages</option>
+                                <option value="new">Unread</option>
+                                <option value="read">Read</option>
+                            </select>
+                            <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
+                        </>
+                    }
+                />
             </div>
 
             {data.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-[#e4e7ec] bg-white">
+                <div className="rounded-xl border border-dashed border-[#e4e7ec] bg-white">
                     <EmptyState title="No contact messages" subtitle="Messages sent from the public contact form will appear here." />
                 </div>
             ) : (
-                <div className="overflow-x-auto rounded-2xl border border-[#e9ebf1] bg-white">
+                <div className="overflow-x-auto rounded-xl border border-[#e9ebf1] bg-white">
                     <table className="w-full min-w-[760px] text-left text-sm">
                         <thead>
                             <tr className="border-b border-[#f0f1f5] bg-[#fafbfc] text-xs font-semibold uppercase tracking-wide text-[#8a94a6]">
@@ -111,9 +128,7 @@ export default function ContactMessages() {
                     </table>
                 </div>
             )}
-            <div className="mt-4">
-                <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
-            </div>
+            <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
 
             <ViewMessageModal
                 message={viewTarget}
@@ -148,7 +163,7 @@ function ViewMessageModal({ message, onClose, onReply }) {
                     <p className="text-sm text-[#6b7589]">
                         From <span className="font-semibold text-[#2c3752]">{message.name}</span> · {message.email}
                     </p>
-                    <p className="mt-4 whitespace-pre-wrap rounded-2xl bg-[#f6f7fa] p-4 text-sm leading-6 text-[#44546b]">{message.message}</p>
+                    <p className="mt-4 whitespace-pre-wrap rounded-xl bg-[#f6f7fa] p-4 text-sm leading-6 text-[#44546b]">{message.message}</p>
                     <div className="mt-6 flex justify-end gap-2">
                         <Button tone="admin" variant="secondary" onClick={onClose}>
                             Close
@@ -164,6 +179,7 @@ function ViewMessageModal({ message, onClose, onReply }) {
 }
 
 function ReplyModal({ message, onClose, onSent }) {
+    const toast = useToast();
     const [subject, setSubject] = useState("");
     const [body, setBody] = useState("");
     const [sending, setSending] = useState(false);
@@ -194,7 +210,7 @@ function ReplyModal({ message, onClose, onSent }) {
         try {
             const res = await contactApi.replyToContactMessage(message.id, { subject, message: body });
             onSent();
-            alert(res.message || "Reply sent.");
+            toast.success(res.message || "Reply sent.");
             handleClose();
         } catch (err) {
             setError(apiErrorMessage(err));
@@ -207,7 +223,7 @@ function ReplyModal({ message, onClose, onSent }) {
         <Modal open={open} onClose={handleClose} title={message ? `Reply to ${message.name}` : "Reply"}>
             {message && (
                 <form onSubmit={send}>
-                    <p className="mb-4 rounded-2xl bg-[#f6f7fa] p-3 text-xs text-[#6b7589]">
+                    <p className="mb-4 rounded-xl bg-[#f6f7fa] p-3 text-xs text-[#6b7589]">
                         Sending to <span className="font-semibold text-[#2c3752]">{message.email}</span> via the platform's own email service - no email client needed on your side.
                     </p>
                     <p className="mb-4 max-h-28 overflow-y-auto whitespace-pre-wrap rounded-xl border border-[#e9ebf1] p-3 text-xs text-[#8a94a6]">

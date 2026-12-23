@@ -9,7 +9,7 @@
  * a full page reload. The active session (which role is "signed in") is kept
  * in sessionStorage so a demo session survives a refresh within the same tab.
  */
-import { DEMO_COURSES, DEMO_CATEGORIES, DEMO_PLATFORM_STATS, DEMO_TESTIMONIALS } from "./demoContent.js";
+import { DEMO_COURSES, DEMO_CATEGORIES, DEMO_PLATFORM_STATS, DEMO_TESTIMONIALS, DEMO_INSTRUCTORS } from "./demoContent.js";
 import { paginate } from "../api/offline.js";
 
 const SESSION_KEY = "ma_demo_role";
@@ -53,7 +53,27 @@ const store = {
     contactMessages: [],
     testimonials: [],
     quizzes: {}, // lessonId -> quiz
-    quizAttempts: {} // lessonId -> [attempt]
+    quizAttempts: {}, // lessonId -> [attempt]
+    questions: {}, // lessonId -> [question with nested answers]
+    learningPaths: [
+        {
+            id: 7001,
+            title: "Data Science Specialization",
+            slug: "data-science-specialization",
+            description: "Go from Python fundamentals to building your first machine learning models.",
+            thumbnail_url: null,
+            status: "published",
+            courseIds: [1003, 1004],
+            created_at: daysAgo(30),
+            updated_at: daysAgo(30)
+        }
+    ],
+    pathEnrollments: [],
+    specializationCertificates: [],
+    streaks: {}, // studentId -> { current_streak, longest_streak, last_activity_date }
+    badges: {}, // studentId -> [{ badge_key, earned_at }]
+    wishlists: [], // [{ id, student_id, course_id, created_at }]
+    peerReviews: [] // [{ id, task_id, submission_id, reviewer_student_id, score, feedback, assigned_at, submitted_at }]
 };
 
 function seed() {
@@ -71,6 +91,7 @@ function seed() {
         duration_text: "3 weeks",
         thumbnail_url: null,
         status: "draft",
+        created_at: daysAgo(5),
         outcomes: ["Master CSS Grid and Flexbox together", "Build layouts that just work across screen sizes"],
         prerequisites: ["Comfortable with basic CSS"],
         target_audience: ["Developers who want layout to stop being a fight"],
@@ -100,6 +121,52 @@ function seed() {
         [e4.id]: Object.fromEntries(jsLessons.map((l, i) => [l.id, i < 2 ? "completed" : "not_started"])),
         [e5.id]: Object.fromEntries(jsLessons.map((l) => [l.id, "completed"]))
     };
+
+    // A seeded peer-reviewed task + a classmate's submission, so the demo
+    // student has one real "to review" item on /student/peer-reviews without
+    // needing to role-switch and choreograph a submission themselves.
+    const seededTask = {
+        id: genId(),
+        course_id: jsCourse.id,
+        title: "Build a small React component",
+        description: "Submit a short write-up of the component you built and what you learned.",
+        total_marks: 100,
+        due_date: null,
+        is_peer_reviewed: true,
+        attachment_url: null,
+        created_at: daysAgo(2)
+    };
+    (store.tasks[jsCourse.id] = store.tasks[jsCourse.id] || []).push(seededTask);
+
+    const seededSubmission = {
+        id: genId(),
+        task_id: seededTask.id,
+        student_id: e4.student_id,
+        student_name: e4.student_name,
+        description: "I built a reusable Card component with props for title, image and a CTA button. The trickiest part was handling optional props cleanly.",
+        attachment_url: null,
+        obtained_marks: null,
+        submitted_at: daysAgo(1)
+    };
+    (store.submissions[seededTask.id] = store.submissions[seededTask.id] || []).push(seededSubmission);
+
+    store.peerReviews.push({
+        id: genId(),
+        task_id: seededTask.id,
+        task_title: seededTask.title,
+        total_marks: seededTask.total_marks,
+        course_id: jsCourse.id,
+        course_title: jsCourse.title,
+        submission_id: seededSubmission.id,
+        submission_description: seededSubmission.description,
+        submission_attachment_url: null,
+        reviewer_student_id: 9001,
+        reviewer_name: "Demo Student",
+        score: null,
+        feedback: null,
+        assigned_at: daysAgo(1),
+        submitted_at: null
+    });
 
     store.certificates.push({
         id: genId(),
@@ -270,8 +337,64 @@ export function demoUpdateMe({ name, phone }) {
     return clone(user);
 }
 
-export function demoListUsers() {
-    return { success: true, data: [], pagination: { currentPage: 1, limit: 1, totalRecords: 428, totalPages: 1, hasNextPage: false, hasPreviousPage: false } };
+// Unions the handful of real "users" this store tracks explicitly (the 3
+// login accounts) with the people only ever embedded as name/email pairs on
+// other records (students on enrollments, instructors on courses), so the
+// admin Users page has something real to list in offline/demo mode too.
+function buildUserRoster() {
+    // Every entry also carries a snake_case `created_at` alias alongside
+    // `createdAt` (the real API's shape, toSafeUser()) purely so offline.js's
+    // generic matchesDateRange() - which only looks for created_at/issued_at/
+    // submitted_at/enrolled_at - actually finds a date to filter on here too.
+    const roster = new Map(Object.values(store.users).map((u) => [u.id, { ...u, created_at: u.createdAt }]));
+
+    for (const e of store.enrollments) {
+        if (!roster.has(e.student_id)) {
+            const createdAt = e.created_at || e.enrolled_at || daysAgo(30);
+            roster.set(e.student_id, {
+                id: e.student_id,
+                name: e.student_name,
+                email: e.student_email,
+                phone: null,
+                role: "student",
+                status: "active",
+                avatarUrl: null,
+                emailVerified: true,
+                createdAt,
+                created_at: createdAt
+            });
+        }
+    }
+
+    for (const i of DEMO_INSTRUCTORS) {
+        if (!roster.has(i.id)) {
+            const createdAt = daysAgo(120);
+            roster.set(i.id, {
+                id: i.id,
+                name: i.name,
+                email: `${i.name.toLowerCase().replace(/[^a-z]+/g, ".")}@mentorsacademia.demo`,
+                phone: null,
+                role: "instructor",
+                status: "active",
+                avatarUrl: i.avatar_url || null,
+                emailVerified: true,
+                createdAt,
+                created_at: createdAt
+            });
+        }
+    }
+
+    return [...roster.values()].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+}
+
+export function demoListUsers(params) {
+    let items = buildUserRoster();
+    if (params?.search) {
+        const term = params.search.trim().toLowerCase();
+        items = items.filter((u) => u.name.toLowerCase().includes(term) || u.email.toLowerCase().includes(term));
+    }
+    if (params?.role) items = items.filter((u) => u.role === params.role);
+    return paginate(items, params);
 }
 
 // --- categories --------------------------------------------------------
@@ -303,7 +426,7 @@ export function demoDeleteCategory(id) {
 
 // --- courses -------------------------------------------------------------
 
-function courseFields({ title, categoryId, level, durationText, description, outcomes, prerequisites, targetAudience }, ownerId, ownerName) {
+function courseFields({ title, categoryId, level, durationText, description, outcomes, prerequisites, targetAudience, price }, ownerId, ownerName) {
     const category = store.categories.find((c) => c.id === Number(categoryId));
     return {
         title,
@@ -317,6 +440,7 @@ function courseFields({ title, categoryId, level, durationText, description, out
         duration_text: durationText || "",
         thumbnail_url: null,
         status: "draft",
+        price: price ? Number(price) : null,
         outcomes: outcomes || [],
         prerequisites: prerequisites || [],
         target_audience: targetAudience || [],
@@ -410,7 +534,8 @@ export function demoUpdateCourse(id, fields) {
         duration_text: fields.durationText ?? course.duration_text,
         outcomes: fields.outcomes ?? course.outcomes,
         prerequisites: fields.prerequisites ?? course.prerequisites,
-        target_audience: fields.targetAudience ?? course.target_audience
+        target_audience: fields.targetAudience ?? course.target_audience,
+        price: fields.price !== undefined ? (fields.price ? Number(fields.price) : null) : course.price
     });
     return clone(course);
 }
@@ -569,6 +694,9 @@ export function demoEnrollInCourse(courseId) {
         course_id: course.id,
         course_title: course.title,
         status: "approved",
+        payment_status: "not_required",
+        payment_proof_url: null,
+        payment_rejection_reason: null,
         enrolled_at: nowIso(),
         approved_at: nowIso(),
         created_at: nowIso()
@@ -578,9 +706,33 @@ export function demoEnrollInCourse(courseId) {
     return clone(enrollment);
 }
 
+// Mirrors the real backend's hasCourseAccess (enrollments.queries.js) - the
+// enrollment must be approved/completed AND, for a paid course, the payment
+// must be approved (or not required at all for a free one).
+function hasCourseAccess(enrollment) {
+    return ["approved", "completed"].includes(enrollment.status) && ["not_required", "approved"].includes(enrollment.payment_status || "not_required");
+}
+
 export function demoListMyEnrollments(params) {
     const user = requireActiveUser();
-    const items = store.enrollments.filter((e) => e.student_id === user.id);
+    let items = store.enrollments
+        .filter((e) => e.student_id === user.id)
+        .map((e) => {
+            const course = findCourseById(e.course_id);
+            const lessons = course ? publishedLessonsOf(course) : [];
+            const progress = store.lessonProgress[e.id] || {};
+            const completed = lessons.filter((l) => progress[l.id] === "completed").length;
+            return {
+                ...e,
+                thumbnail_url: course?.thumbnail_url || null,
+                percent_complete: lessons.length ? Math.round((completed / lessons.length) * 100) : 0
+            };
+        });
+    if (params?.status) items = items.filter((e) => e.status === params.status);
+    if (params?.search) {
+        const term = params.search.trim().toLowerCase();
+        items = items.filter((e) => e.course_title?.toLowerCase().includes(term));
+    }
     return paginate(items, params);
 }
 
@@ -645,6 +797,7 @@ function maybeCompleteEnrollment(enrollment, course) {
     const enoughTimeSpent = (enrollment.time_spent_minutes || 0) >= requiredMinutes;
     if (allLessons.length > 0 && completed >= allLessons.length && allQuizzesPassedForCourse(course, enrollment.student_id) && enoughTimeSpent) {
         enrollment.status = "completed";
+        checkAndMaybeIssueSpecializationCertificates(enrollment.student_id, course.id);
         if (!store.certificates.some((c) => c.course_id === course.id && c.student_id === enrollment.student_id)) {
             const student = Object.values(store.users).find((u) => u.id === enrollment.student_id) || {
                 name: enrollment.student_name || "Student",
@@ -669,11 +822,12 @@ export function demoCompleteLesson(lessonId) {
     const user = requireActiveUser();
     const course = findCourseByLessonId(lessonId);
     const enrollment = store.enrollments.find((e) => e.student_id === user.id && e.course_id === course.id);
-    if (!enrollment) throw demoError("You must be enrolled in this course to track progress");
+    if (!enrollment || !hasCourseAccess(enrollment)) throw demoError("You must be enrolled in this course to track progress");
     const progress = store.lessonProgress[enrollment.id] || (store.lessonProgress[enrollment.id] = {});
     progress[Number(lessonId)] = "completed";
 
     maybeCompleteEnrollment(enrollment, course);
+    recordActivity(user.id);
 
     const allLessons = course.curriculum.flatMap((m) => m.lessons);
     const completed = allLessons.filter((l) => progress[l.id] === "completed").length;
@@ -711,7 +865,7 @@ export function demoGetEnrollmentProgress(enrollmentId) {
 export function demoTrackTime(enrollmentId) {
     const enrollment = store.enrollments.find((e) => e.id === Number(enrollmentId));
     if (!enrollment) throw demoError("Enrollment not found");
-    if (!["approved", "completed"].includes(enrollment.status)) {
+    if (!hasCourseAccess(enrollment)) {
         throw demoError("This enrollment isn't active");
     }
 
@@ -725,6 +879,7 @@ export function demoTrackTime(enrollmentId) {
 
     const course = findCourseById(enrollment.course_id);
     maybeCompleteEnrollment(enrollment, course);
+    recordActivity(enrollment.student_id);
 
     return { timeSpentMinutes: enrollment.time_spent_minutes };
 }
@@ -788,6 +943,12 @@ export function demoSubmitQuizAttempt(lessonId, answers) {
     const quiz = store.quizzes[Number(lessonId)];
     if (!quiz) throw demoError("This lesson doesn't have a quiz");
 
+    const quizCourse = findCourseByLessonId(lessonId);
+    const quizEnrollment = store.enrollments.find((e) => e.student_id === user.id && e.course_id === quizCourse.id);
+    if (!quizEnrollment || !hasCourseAccess(quizEnrollment)) {
+        throw demoError("You must be enrolled in this course to take its quizzes");
+    }
+
     const answerMap = new Map((answers || []).map((a) => [Number(a.questionId), Number(a.optionId)]));
     let correctCount = 0;
     const results = quiz.questions.map((q) => {
@@ -808,8 +969,425 @@ export function demoSubmitQuizAttempt(lessonId, answers) {
         const enrollment = store.enrollments.find((e) => e.student_id === user.id && e.course_id === course.id);
         if (enrollment) maybeCompleteEnrollment(enrollment, course);
     }
+    recordActivity(user.id);
 
     return { attempt, score, passed, passingScore: quiz.passing_score, results };
+}
+
+// --- discussions (per-lesson Q&A) -------------------------------------------
+
+function isCourseOwnerOrAdmin(course, user) {
+    return user.role === "admin" || user.id === course.instructor_id;
+}
+
+// Mirrors the real backend's assertCanParticipate (discussions.controller.js)
+// - the course's own instructor/admin, or an enrolled student with access.
+function assertCanParticipate(course, user) {
+    if (isCourseOwnerOrAdmin(course, user)) return;
+    const enrollment = store.enrollments.find((e) => e.student_id === user.id && e.course_id === course.id);
+    if (!enrollment || !hasCourseAccess(enrollment)) {
+        throw demoError("You must be enrolled in this course to take part in its discussions");
+    }
+}
+
+export function demoListQuestions(lessonId, params) {
+    const user = requireActiveUser();
+    const course = findCourseByLessonId(lessonId);
+    assertCanParticipate(course, user);
+    const items = store.questions[Number(lessonId)] || [];
+    return paginate(items, params);
+}
+
+export function demoCreateQuestion(lessonId, body) {
+    const user = requireActiveUser();
+    const course = findCourseByLessonId(lessonId);
+    assertCanParticipate(course, user);
+    if (!body || !body.trim()) throw demoError("Write your question before posting it");
+
+    const question = {
+        id: genId(),
+        lesson_id: Number(lessonId),
+        course_id: course.id,
+        author_id: user.id,
+        author_name: user.name,
+        author_role: user.role,
+        author_avatar_url: user.avatarUrl || null,
+        body: body.trim(),
+        created_at: nowIso(),
+        answers: []
+    };
+    (store.questions[Number(lessonId)] = store.questions[Number(lessonId)] || []).push(question);
+    return clone(question);
+}
+
+function findQuestionEverywhere(id) {
+    for (const lessonId of Object.keys(store.questions)) {
+        const question = store.questions[lessonId].find((q) => q.id === Number(id));
+        if (question) return { question, lessonId: Number(lessonId) };
+    }
+    return { question: null, lessonId: null };
+}
+
+export function demoDeleteQuestion(id) {
+    const user = requireActiveUser();
+    const { question, lessonId } = findQuestionEverywhere(id);
+    if (!question) throw demoError("Question not found");
+    const course = findCourseByLessonId(lessonId);
+    if (question.author_id !== user.id && !isCourseOwnerOrAdmin(course, user)) {
+        throw demoError("You don't have permission to delete this question");
+    }
+    store.questions[lessonId] = store.questions[lessonId].filter((q) => q.id !== Number(id));
+    return { success: true };
+}
+
+export function demoCreateAnswer(questionId, body) {
+    const user = requireActiveUser();
+    const { question, lessonId } = findQuestionEverywhere(questionId);
+    if (!question) throw demoError("Question not found");
+    const course = findCourseByLessonId(lessonId);
+    assertCanParticipate(course, user);
+    if (!body || !body.trim()) throw demoError("Write your answer before posting it");
+
+    const answer = {
+        id: genId(),
+        question_id: question.id,
+        author_id: user.id,
+        author_name: user.name,
+        author_role: user.role,
+        author_avatar_url: user.avatarUrl || null,
+        body: body.trim(),
+        created_at: nowIso()
+    };
+    question.answers.push(answer);
+    return clone(answer);
+}
+
+export function demoDeleteAnswer(id) {
+    const user = requireActiveUser();
+    for (const lessonId of Object.keys(store.questions)) {
+        for (const question of store.questions[lessonId]) {
+            const answer = question.answers.find((a) => a.id === Number(id));
+            if (!answer) continue;
+            const course = findCourseByLessonId(Number(lessonId));
+            if (answer.author_id !== user.id && !isCourseOwnerOrAdmin(course, user)) {
+                throw demoError("You don't have permission to delete this answer");
+            }
+            question.answers = question.answers.filter((a) => a.id !== Number(id));
+            return { success: true };
+        }
+    }
+    throw demoError("Answer not found");
+}
+
+// --- learning paths (specializations) ---------------------------------------
+
+function pathCourses(path) {
+    return path.courseIds.map((id) => store.courses.find((c) => c.id === id)).filter(Boolean);
+}
+
+export function demoListPaths() {
+    return clone(store.learningPaths);
+}
+
+export function demoGetPathBySlug(slug) {
+    const user = getActiveUser();
+    const path = store.learningPaths.find((p) => p.slug === slug);
+    const isAdmin = user && user.role === "admin";
+    if (!path || (path.status !== "published" && !isAdmin)) throw demoError("Learning path not found");
+    return clone({ ...path, courses: pathCourses(path) });
+}
+
+export function demoCreatePath({ title, description }) {
+    const path = {
+        id: genId(),
+        title,
+        slug: slugify(title),
+        description: description || "",
+        thumbnail_url: null,
+        status: "draft",
+        courseIds: [],
+        created_at: nowIso(),
+        updated_at: nowIso()
+    };
+    store.learningPaths.push(path);
+    return clone({ ...path, courses: [] });
+}
+
+function findPathById(id) {
+    const path = store.learningPaths.find((p) => p.id === Number(id));
+    if (!path) throw demoError("Learning path not found");
+    return path;
+}
+
+export function demoUpdatePath(id, fields) {
+    const path = findPathById(id);
+    if (fields.title !== undefined) {
+        path.title = fields.title;
+        path.slug = slugify(fields.title);
+    }
+    if (fields.description !== undefined) path.description = fields.description;
+    if (fields.status !== undefined) path.status = fields.status;
+    path.updated_at = nowIso();
+    return clone({ ...path, courses: pathCourses(path) });
+}
+
+export function demoDeletePath(id) {
+    store.learningPaths = store.learningPaths.filter((p) => p.id !== Number(id));
+    store.pathEnrollments = store.pathEnrollments.filter((e) => e.learning_path_id !== Number(id));
+    store.specializationCertificates = store.specializationCertificates.filter((c) => c.learning_path_id !== Number(id));
+    return { success: true };
+}
+
+export function demoSetPathCourses(id, courseIds) {
+    const path = findPathById(id);
+    path.courseIds = courseIds.map(Number);
+    return clone({ ...path, courses: pathCourses(path) });
+}
+
+export function demoListMyPathEnrollments() {
+    const user = requireActiveUser();
+    return clone(
+        store.pathEnrollments
+            .filter((e) => e.student_id === user.id)
+            .map((e) => {
+                const path = store.learningPaths.find((p) => p.id === e.learning_path_id);
+                return { ...e, path_title: path?.title, path_slug: path?.slug, thumbnail_url: path?.thumbnail_url };
+            })
+    );
+}
+
+export function demoListMySpecializationCertificates() {
+    const user = requireActiveUser();
+    return clone(store.specializationCertificates.filter((c) => c.student_id === user.id));
+}
+
+/**
+ * Joining a path auto-enrolls the student in every free course it contains,
+ * mirroring the real backend (learningPaths.controller.js enrollInPath). A
+ * priced course is left alone, reported back as needsPayment.
+ */
+export function demoEnrollInPath(slug) {
+    const user = requireActiveUser();
+    const path = store.learningPaths.find((p) => p.slug === slug);
+    if (!path || path.status !== "published") throw demoError("Learning path not found");
+
+    let pathEnrollment = store.pathEnrollments.find((e) => e.student_id === user.id && e.learning_path_id === path.id);
+    if (!pathEnrollment) {
+        pathEnrollment = {
+            id: genId(),
+            learning_path_id: path.id,
+            student_id: user.id,
+            status: "active",
+            enrolled_at: nowIso(),
+            completed_at: null
+        };
+        store.pathEnrollments.push(pathEnrollment);
+    }
+
+    const needsPayment = [];
+    for (const course of pathCourses(path)) {
+        if (course.price) {
+            needsPayment.push({ id: course.id, title: course.title, slug: course.slug, price: course.price });
+            continue;
+        }
+        const existing = store.enrollments.find((e) => e.student_id === user.id && e.course_id === course.id);
+        if (!existing) {
+            store.enrollments.push({
+                id: genId(),
+                student_id: user.id,
+                student_name: user.name,
+                student_email: user.email,
+                course_id: course.id,
+                course_title: course.title,
+                status: "approved",
+                payment_status: "not_required",
+                payment_proof_url: null,
+                payment_rejection_reason: null,
+                enrolled_at: nowIso(),
+                approved_at: nowIso(),
+                created_at: nowIso()
+            });
+            store.lessonProgress[store.enrollments.at(-1).id] = {};
+        } else if (["cancelled", "rejected"].includes(existing.status)) {
+            existing.status = "approved";
+            existing.approved_at = nowIso();
+        }
+    }
+
+    return clone({ pathEnrollment, needsPayment });
+}
+
+/**
+ * Every course in the path has a `completed` enrollment for this student -
+ * mirrors the real backend's allCoursesCompletedForPath. Called right after
+ * a course is marked completed (see maybeCompleteEnrollment below).
+ */
+function checkAndMaybeIssueSpecializationCertificates(studentId, courseId) {
+    const affectedPaths = store.learningPaths.filter((p) => p.courseIds.includes(courseId));
+    for (const path of affectedPaths) {
+        const already = store.specializationCertificates.some((c) => c.learning_path_id === path.id && c.student_id === studentId);
+        if (already) continue;
+
+        const allDone = path.courseIds.every((id) => {
+            const enrollment = store.enrollments.find((e) => e.student_id === studentId && e.course_id === id);
+            return enrollment?.status === "completed";
+        });
+        if (!allDone) continue;
+
+        const student = Object.values(store.users).find((u) => u.id === studentId) || { name: "Student" };
+        store.specializationCertificates.push({
+            id: genId(),
+            learning_path_id: path.id,
+            student_id: studentId,
+            certificate_number: `MA-PATH-DEMO-${genId()}`,
+            pdf_url: "#",
+            issued_at: nowIso(),
+            path_title: path.title,
+            student_name: student.name
+        });
+
+        const pathEnrollment = store.pathEnrollments.find((e) => e.student_id === studentId && e.learning_path_id === path.id);
+        if (pathEnrollment) {
+            pathEnrollment.status = "completed";
+            pathEnrollment.completed_at = nowIso();
+        }
+    }
+}
+
+// --- gamification (badges + streaks) ----------------------------------------
+// Mirrors backend/modules/gamification exactly - a fixed, system-awarded
+// badge catalog (no admin config) plus a daily study streak, both driven by
+// data this store already tracks.
+
+const BADGE_CATALOG = [
+    { key: "first-course-completed", title: "First Steps", description: "Completed your first course", icon: "🎯", goal: 1, progress: countCompletedCourses, check: (sid) => countCompletedCourses(sid) >= 1 },
+    { key: "five-courses-completed", title: "On a Roll", description: "Completed 5 courses", icon: "🚀", goal: 5, progress: countCompletedCourses, check: (sid) => countCompletedCourses(sid) >= 5 },
+    { key: "quiz-master", title: "Quiz Master", description: "Passed 5 different quizzes", icon: "🧠", goal: 5, progress: countDistinctQuizzesPassed, check: (sid) => countDistinctQuizzesPassed(sid) >= 5 },
+    { key: "perfect-score", title: "Perfectionist", description: "Scored 100% on a quiz", icon: "💯", goal: null, progress: null, check: (sid) => hasPerfectQuizScore(sid) },
+    { key: "seven-day-streak", title: "Week Warrior", description: "Studied 7 days in a row", icon: "🔥", goal: 7, progress: (sid) => store.streaks[sid]?.longest_streak || 0, check: (sid) => (store.streaks[sid]?.longest_streak || 0) >= 7 },
+    { key: "thirty-day-streak", title: "Unstoppable", description: "Studied 30 days in a row", icon: "⚡", goal: 30, progress: (sid) => store.streaks[sid]?.longest_streak || 0, check: (sid) => (store.streaks[sid]?.longest_streak || 0) >= 30 },
+    { key: "first-certificate", title: "Certified", description: "Earned your first certificate", icon: "🎓", goal: 1, progress: (sid) => store.certificates.filter((c) => c.student_id === sid).length, check: (sid) => store.certificates.some((c) => c.student_id === sid) },
+    { key: "specialist", title: "Specialist", description: "Completed a full learning path specialization", icon: "🏆", goal: 1, progress: (sid) => store.specializationCertificates.filter((c) => c.student_id === sid).length, check: (sid) => store.specializationCertificates.some((c) => c.student_id === sid) }
+];
+
+function countCompletedCourses(studentId) {
+    return store.enrollments.filter((e) => e.student_id === studentId && e.status === "completed").length;
+}
+
+function countDistinctQuizzesPassed(studentId) {
+    const passedQuizIds = new Set();
+    for (const [lessonId, attempts] of Object.entries(store.quizAttempts)) {
+        if (attempts.some((a) => a.student_id === studentId && a.passed)) passedQuizIds.add(lessonId);
+    }
+    return passedQuizIds.size;
+}
+
+function hasPerfectQuizScore(studentId) {
+    return Object.values(store.quizAttempts).some((attempts) => attempts.some((a) => a.student_id === studentId && a.score === 100));
+}
+
+function checkAndAwardBadges(studentId) {
+    const earned = store.badges[studentId] || (store.badges[studentId] = []);
+    const earnedKeys = new Set(earned.map((b) => b.badge_key));
+    for (const badge of BADGE_CATALOG) {
+        if (earnedKeys.has(badge.key)) continue;
+        if (badge.check(studentId)) earned.push({ badge_key: badge.key, earned_at: nowIso() });
+    }
+}
+
+/**
+ * Credits today as an active study day (same calendar-day comparison as the
+ * real backend, just done against the browser's own single clock instead of
+ * a DB server's, so there's no cross-timezone mismatch to worry about here).
+ */
+function recordActivity(studentId) {
+    const streak = store.streaks[studentId] || (store.streaks[studentId] = { current_streak: 0, longest_streak: 0, last_activity_date: null });
+    const today = new Date().toISOString().slice(0, 10);
+    if (streak.last_activity_date !== today) {
+        const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+        streak.current_streak = streak.last_activity_date === yesterday ? streak.current_streak + 1 : 1;
+        streak.longest_streak = Math.max(streak.longest_streak, streak.current_streak);
+        streak.last_activity_date = today;
+    }
+    checkAndAwardBadges(studentId);
+}
+
+export function demoGetGamificationStats() {
+    const user = requireActiveUser();
+    const streak = store.streaks[user.id] || { current_streak: 0, longest_streak: 0, last_activity_date: null };
+    const earned = store.badges[user.id] || [];
+    const earnedMap = new Map(earned.map((b) => [b.badge_key, b.earned_at]));
+    return {
+        currentStreak: streak.current_streak,
+        longestStreak: streak.longest_streak,
+        lastActivityDate: streak.last_activity_date,
+        badges: BADGE_CATALOG.map(({ key, title, description, icon, goal, progress }) => {
+            const isEarned = earnedMap.has(key);
+            return {
+                key,
+                title,
+                description,
+                icon,
+                earned: isEarned,
+                earnedAt: earnedMap.get(key) || null,
+                goal: goal || null,
+                progress: !isEarned && progress ? progress(user.id) : null
+            };
+        })
+    };
+}
+
+// --- wishlist ----------------------------------------------------------------
+
+export function demoGetWishlistStatus(courseId) {
+    const user = requireActiveUser();
+    return store.wishlists.some((w) => w.student_id === user.id && w.course_id === Number(courseId));
+}
+
+export function demoAddToWishlist(courseId) {
+    const user = requireActiveUser();
+    if (!store.wishlists.some((w) => w.student_id === user.id && w.course_id === Number(courseId))) {
+        store.wishlists.push({ id: genId(), student_id: user.id, course_id: Number(courseId), created_at: nowIso() });
+    }
+    return true;
+}
+
+export function demoRemoveFromWishlist(courseId) {
+    const user = requireActiveUser();
+    store.wishlists = store.wishlists.filter((w) => !(w.student_id === user.id && w.course_id === Number(courseId)));
+    return false;
+}
+
+export function demoListMyWishlist(params) {
+    const user = requireActiveUser();
+    const items = store.wishlists
+        .filter((w) => w.student_id === user.id)
+        .map((w) => store.courses.find((c) => c.id === w.course_id))
+        .filter(Boolean);
+    return paginate(items, params);
+}
+
+/**
+ * "Students also enrolled in" - mirrors the real backend's co-enrollment
+ * counting, just run against the in-memory store instead of SQL.
+ */
+export function demoGetRecommendedCourses(courseId) {
+    const sharedStudentIds = store.enrollments
+        .filter((e) => e.course_id === Number(courseId) && ["approved", "completed"].includes(e.status))
+        .map((e) => e.student_id);
+
+    const counts = new Map();
+    for (const studentId of sharedStudentIds) {
+        store.enrollments
+            .filter((e) => e.student_id === studentId && e.course_id !== Number(courseId) && ["approved", "completed"].includes(e.status))
+            .forEach((e) => counts.set(e.course_id, (counts.get(e.course_id) || 0) + 1));
+    }
+
+    return [...counts.entries()]
+        .map(([id, co_enrollment_count]) => ({ ...store.courses.find((c) => c.id === id), co_enrollment_count }))
+        .filter((c) => c.id && c.status === "published")
+        .sort((a, b) => b.co_enrollment_count - a.co_enrollment_count)
+        .slice(0, 6);
 }
 
 // --- tasks -----------------------------------------------------------------
@@ -819,8 +1397,18 @@ export function demoListCourseTasks(courseId, params) {
     return paginate(items, params);
 }
 
-export function demoCreateTask(courseId, { title, description, totalMarks, dueDate }) {
-    const task = { id: genId(), course_id: Number(courseId), title, description: description || "", total_marks: totalMarks ? Number(totalMarks) : null, due_date: dueDate || null, attachment_url: null, created_at: nowIso() };
+export function demoCreateTask(courseId, { title, description, totalMarks, dueDate, isPeerReviewed }) {
+    const task = {
+        id: genId(),
+        course_id: Number(courseId),
+        title,
+        description: description || "",
+        total_marks: totalMarks ? Number(totalMarks) : null,
+        due_date: dueDate || null,
+        is_peer_reviewed: Boolean(isPeerReviewed),
+        attachment_url: null,
+        created_at: nowIso()
+    };
     (store.tasks[Number(courseId)] = store.tasks[Number(courseId)] || []).push(task);
     return clone(task);
 }
@@ -833,12 +1421,13 @@ function findTask(id) {
     throw demoError("Task not found");
 }
 
-export function demoUpdateTask(id, { title, description, totalMarks, dueDate }) {
+export function demoUpdateTask(id, { title, description, totalMarks, dueDate, isPeerReviewed }) {
     const task = findTask(id);
     if (title !== undefined) task.title = title;
     if (description !== undefined) task.description = description;
     if (totalMarks !== undefined) task.total_marks = totalMarks ? Number(totalMarks) : null;
     if (dueDate !== undefined) task.due_date = dueDate || null;
+    if (isPeerReviewed !== undefined) task.is_peer_reviewed = Boolean(isPeerReviewed);
     return clone(task);
 }
 
@@ -852,14 +1441,56 @@ export function demoDeleteTask(id) {
 
 export function demoSubmitTask(taskId, { description }) {
     const user = requireActiveUser();
+    const task = findTask(taskId);
     const submission = { id: genId(), task_id: Number(taskId), student_id: user.id, student_name: user.name, description: description || "", attachment_url: null, obtained_marks: null, submitted_at: nowIso() };
     (store.submissions[Number(taskId)] = store.submissions[Number(taskId)] || []).push(submission);
+
+    if (task.is_peer_reviewed) {
+        const peers = store.enrollments
+            .filter((e) => e.course_id === task.course_id && e.student_id !== user.id && ["approved", "completed"].includes(e.status))
+            .map((e) => ({ id: e.student_id, name: e.student_name }));
+        const reviewers = peers.sort(() => Math.random() - 0.5).slice(0, 2);
+        for (const reviewer of reviewers) {
+            store.peerReviews.push({
+                id: genId(),
+                task_id: task.id,
+                task_title: task.title,
+                total_marks: task.total_marks,
+                course_id: task.course_id,
+                course_title: findCourseById(task.course_id)?.title,
+                submission_id: submission.id,
+                submission_description: submission.description,
+                submission_attachment_url: submission.attachment_url,
+                reviewer_student_id: reviewer.id,
+                reviewer_name: reviewer.name,
+                score: null,
+                feedback: null,
+                assigned_at: nowIso(),
+                submitted_at: null
+            });
+        }
+    }
+
     return clone(submission);
 }
 
 export function demoListSubmissions(taskId, params) {
+    const user = getActiveUser();
     const items = store.submissions[Number(taskId)] || [];
-    return paginate(items, params);
+    // Instructor/admin see every submission (demo doesn't re-check course
+    // ownership); a student only ever sees their own - mirrors the real backend.
+    const visible = user && user.role !== "student" ? items : items.filter((s) => s.student_id === user?.id);
+    const withPeerStats = visible.map((s) => {
+        const reviews = store.peerReviews.filter((r) => r.submission_id === s.id);
+        const submittedReviews = reviews.filter((r) => r.submitted_at);
+        return {
+            ...s,
+            peer_reviews_assigned: reviews.length,
+            peer_reviews_submitted: submittedReviews.length,
+            peer_avg_score: submittedReviews.length ? submittedReviews.reduce((sum, r) => sum + r.score, 0) / submittedReviews.length : null
+        };
+    });
+    return paginate(withPeerStats, params);
 }
 
 export function demoGradeSubmission(taskId, submissionId, obtainedMarks) {
@@ -868,6 +1499,30 @@ export function demoGradeSubmission(taskId, submissionId, obtainedMarks) {
     if (!submission) throw demoError("Submission not found");
     submission.obtained_marks = Number(obtainedMarks);
     return clone(submission);
+}
+
+// --- peer reviews --------------------------------------------------------
+
+export function demoListPeerReviewsAssignedToMe(params) {
+    const user = requireActiveUser();
+    let items = store.peerReviews.filter((r) => r.reviewer_student_id === user.id);
+    if (params?.status === "pending") items = items.filter((r) => !r.submitted_at);
+    if (params?.status === "submitted") items = items.filter((r) => r.submitted_at);
+    return paginate(items, params);
+}
+
+export function demoSubmitPeerReview(id, { score, feedback }) {
+    const review = store.peerReviews.find((r) => r.id === Number(id));
+    if (!review) throw demoError("Peer review not found");
+    if (review.submitted_at) throw demoError("You've already submitted this review");
+    review.score = Number(score);
+    review.feedback = feedback || null;
+    review.submitted_at = nowIso();
+    return clone(review);
+}
+
+export function demoListReviewsForSubmission(submissionId) {
+    return clone(store.peerReviews.filter((r) => r.submission_id === Number(submissionId)));
 }
 
 // --- certificates ------------------------------------------------------
@@ -927,6 +1582,83 @@ export function demoUpdateCertificateSettings({ signerName, signerTitle }) {
     if (signerName !== undefined) certificateSettings.signer_name = signerName;
     if (signerTitle !== undefined) certificateSettings.signer_title = signerTitle;
     return clone(certificateSettings);
+}
+
+// --- payments (manual proof-of-payment) -----------------------------------
+
+const paymentSettings = {
+    bank_details: "Account title: Mentors Academia\nBank: Demo Bank\nAccount number: 0000-1111-2222\nIBAN: PK00DEMO0000000000000000",
+    qr_image_url: null
+};
+
+export function demoGetPaymentSettings() {
+    return clone(paymentSettings);
+}
+
+export function demoUpdatePaymentSettings({ bankDetails }) {
+    if (bankDetails !== undefined) paymentSettings.bank_details = bankDetails;
+    return clone(paymentSettings);
+}
+
+export function demoSubmitPaymentProof(courseId) {
+    const user = requireActiveUser();
+    const course = findCourseById(courseId);
+    let enrollment = store.enrollments.find((e) => e.student_id === user.id && e.course_id === course.id);
+
+    if (enrollment?.payment_status === "pending") throw demoError("Your payment proof is already awaiting review");
+    if (enrollment?.payment_status === "approved") throw demoError("Your payment has already been approved");
+
+    if (!enrollment) {
+        enrollment = {
+            id: genId(),
+            student_id: user.id,
+            student_name: user.name,
+            student_email: user.email,
+            course_id: course.id,
+            course_title: course.title,
+            status: "approved",
+            payment_status: "pending",
+            payment_proof_url: "/sample-certificate.png",
+            payment_rejection_reason: null,
+            enrolled_at: nowIso(),
+            approved_at: nowIso(),
+            created_at: nowIso()
+        };
+        store.enrollments.push(enrollment);
+        store.lessonProgress[enrollment.id] = {};
+    } else {
+        enrollment.payment_status = "pending";
+        enrollment.payment_proof_url = "/sample-certificate.png";
+        enrollment.payment_rejection_reason = null;
+    }
+
+    return clone(enrollment);
+}
+
+export function demoListPayments(params) {
+    const items = store.enrollments
+        .filter((e) => (params?.status ? e.payment_status === params.status : e.payment_status && e.payment_status !== "not_required"))
+        .map((e) => {
+            const course = store.courses.find((c) => c.id === e.course_id);
+            return { ...e, course_title: course?.title || e.course_title, course_price: course?.price || null };
+        });
+    return paginate(items, params);
+}
+
+export function demoApprovePayment(enrollmentId) {
+    const enrollment = findEnrollmentById(enrollmentId);
+    if (enrollment.payment_status !== "pending") throw demoError("This payment has already been reviewed");
+    enrollment.payment_status = "approved";
+    enrollment.payment_rejection_reason = null;
+    return clone(enrollment);
+}
+
+export function demoRejectPayment(enrollmentId, reason) {
+    const enrollment = findEnrollmentById(enrollmentId);
+    if (enrollment.payment_status !== "pending") throw demoError("This payment has already been reviewed");
+    enrollment.payment_status = "rejected";
+    enrollment.payment_rejection_reason = reason || null;
+    return clone(enrollment);
 }
 
 // --- contact messages (admin) --------------------------------------------
@@ -1034,10 +1766,14 @@ export function demoGetPlatformStats() {
 }
 
 const DEMO_ACTIVITY = [
-    { id: 1, message: "New instructor application received from Maria Gomez", created_at: daysAgo(3) },
-    { id: 2, message: "Contact message received from a user", created_at: daysAgo(1) },
-    { id: 3, message: "Contact message received from a user", created_at: daysAgo(6) },
-    { id: 4, message: "Demo Student enrolled in a course", created_at: daysAgo(10) }
+    { id: 1, message: "New instructor application received from Maria Gomez", category: "Instructors", created_at: daysAgo(3) },
+    { id: 2, message: "Contact message received from a user", category: "Messages", created_at: daysAgo(1) },
+    { id: 3, message: "Contact message received from a user", category: "Messages", created_at: daysAgo(6) },
+    { id: 4, message: "Demo Student enrolled in a course", category: "Enrollments", created_at: daysAgo(10) },
+    { id: 5, message: "Demo Admin published a course", category: "Courses", created_at: daysAgo(2) },
+    { id: 6, message: "Demo Admin approved a student's payment", category: "Payments", created_at: daysAgo(4) },
+    { id: 7, message: "Course review submitted", category: "Courses", created_at: daysAgo(5) },
+    { id: 8, message: "Demo Admin added a new category", category: "Categories", created_at: daysAgo(8) }
 ];
 
 export function demoGetRecentActivity(limit = 10) {

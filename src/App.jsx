@@ -16,6 +16,8 @@ const ForgotPassword = lazy(() => import("./pages/public/ForgotPassword.jsx"));
 const ResetPassword = lazy(() => import("./pages/public/ResetPassword.jsx"));
 const CourseCatalogue = lazy(() => import("./pages/public/CourseCatalogue.jsx"));
 const CourseDetail = lazy(() => import("./pages/public/CourseDetail.jsx"));
+const LearningPaths = lazy(() => import("./pages/public/LearningPaths.jsx"));
+const LearningPathDetail = lazy(() => import("./pages/public/LearningPathDetail.jsx"));
 const About = lazy(() => import("./pages/public/About.jsx"));
 const InstructorDirectory = lazy(() => import("./pages/public/InstructorDirectory.jsx"));
 const InstructorDetail = lazy(() => import("./pages/public/InstructorDetail.jsx"));
@@ -31,6 +33,8 @@ const StudentCoursePlayer = lazy(() => import("./pages/student/CoursePlayer.jsx"
 const StudentProfile = lazy(() => import("./pages/student/Profile.jsx"));
 const BecomeInstructor = lazy(() => import("./pages/student/BecomeInstructor.jsx"));
 const StudentCertificates = lazy(() => import("./pages/student/Certificates.jsx"));
+const StudentWishlist = lazy(() => import("./pages/student/Wishlist.jsx"));
+const StudentPeerReviews = lazy(() => import("./pages/student/PeerReviews.jsx"));
 const StudentTestimonials = lazy(() => import("./pages/student/Testimonials.jsx"));
 
 const InstructorMyCourses = lazy(() => import("./pages/instructor/MyCourses.jsx"));
@@ -46,9 +50,13 @@ const AdminCategories = lazy(() => import("./pages/admin/Categories.jsx"));
 const CourseReview = lazy(() => import("./pages/admin/CourseReview.jsx"));
 const InstructorApplications = lazy(() => import("./pages/admin/InstructorApplications.jsx"));
 const ContactMessages = lazy(() => import("./pages/admin/ContactMessages.jsx"));
+const AdminUsers = lazy(() => import("./pages/admin/Users.jsx"));
 const AdminCertificates = lazy(() => import("./pages/admin/Certificates.jsx"));
 const AdminCertificateSettings = lazy(() => import("./pages/admin/CertificateSettings.jsx"));
 const AdminTestimonials = lazy(() => import("./pages/admin/Testimonials.jsx"));
+const AdminPayments = lazy(() => import("./pages/admin/Payments.jsx"));
+const AdminPaymentSettings = lazy(() => import("./pages/admin/PaymentSettings.jsx"));
+const AdminLearningPaths = lazy(() => import("./pages/admin/LearningPaths.jsx"));
 
 function NotFound() {
     return <p className="max-w-xl mx-auto px-4 py-12 text-gray-500">Page not found.</p>;
@@ -66,6 +74,8 @@ export default function App() {
                     <Route path="/reset-password" element={<ResetPassword />} />
                     <Route path="/courses" element={<CourseCatalogue />} />
                     <Route path="/courses/:slug" element={<CourseDetail />} />
+                    <Route path="/learning-paths" element={<LearningPaths />} />
+                    <Route path="/learning-paths/:slug" element={<LearningPathDetail />} />
                     <Route path="/about" element={<About />} />
                     <Route path="/instructors" element={<InstructorDirectory />} />
                     <Route path="/instructors/:id" element={<InstructorDetail />} />
@@ -88,6 +98,8 @@ export default function App() {
                     <Route index element={<StudentMyCourses />} />
                     <Route path="courses/:enrollmentId" element={<StudentCoursePlayer />} />
                     <Route path="certificates" element={<StudentCertificates />} />
+                    <Route path="wishlist" element={<StudentWishlist />} />
+                    <Route path="peer-reviews" element={<StudentPeerReviews />} />
                     <Route path="testimonials" element={<StudentTestimonials />} />
                     <Route path="profile" element={<StudentProfile />} />
                     <Route path="notifications" element={<Notifications />} />
@@ -135,10 +147,14 @@ export default function App() {
                         }
                     />
                     <Route path="instructor-applications" element={<InstructorApplications />} />
+                    <Route path="payments" element={<AdminPayments />} />
+                    <Route path="payment-settings" element={<AdminPaymentSettings />} />
+                    <Route path="learning-paths" element={<AdminLearningPaths />} />
                     <Route path="testimonials" element={<AdminTestimonials />} />
                     <Route path="certificates" element={<AdminCertificates />} />
                     <Route path="certificate-settings" element={<AdminCertificateSettings />} />
                     <Route path="contact-messages" element={<ContactMessages />} />
+                    <Route path="users" element={<AdminUsers />} />
                     <Route path="profile" element={<StudentProfile />} />
                     <Route path="notifications" element={<Notifications />} />
                 </Route>

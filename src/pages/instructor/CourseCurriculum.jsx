@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useOutletContext } from "react-router-dom";
 import * as coursesApi from "../../api/courses.js";
 import * as quizzesApi from "../../api/quizzes.js";
+import * as discussionsApi from "../../api/discussions.js";
 import { apiErrorMessage } from "../../api/client.js";
+import { useToast } from "../../context/ToastContext.jsx";
 import { isYoutubeUrl } from "../../utils/youtube.js";
 import Button from "../../components/Button.jsx";
 import Modal from "../../components/Modal.jsx";
@@ -11,10 +13,12 @@ import FormField, { inputClass } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 
 export default function CourseCurriculum() {
+    const toast = useToast();
     const { course, reload } = useOutletContext();
     const [moduleModal, setModuleModal] = useState(null); // { mode: "add" } | { mode: "edit", module }
     const [lessonModal, setLessonModal] = useState(null); // { mode: "add", moduleId } | { mode: "edit", lesson }
     const [quizModal, setQuizModal] = useState(null); // { lesson }
+    const [discussionModal, setDiscussionModal] = useState(null); // { lesson }
     const [deleteModuleTarget, setDeleteModuleTarget] = useState(null);
     const [deleteLessonTarget, setDeleteLessonTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
@@ -26,7 +30,7 @@ export default function CourseCurriculum() {
             setDeleteModuleTarget(null);
             reload();
         } catch (err) {
-            alert(apiErrorMessage(err));
+            toast.error(apiErrorMessage(err));
         } finally {
             setDeleting(false);
         }
@@ -39,7 +43,7 @@ export default function CourseCurriculum() {
             setDeleteLessonTarget(null);
             reload();
         } catch (err) {
-            alert(apiErrorMessage(err));
+            toast.error(apiErrorMessage(err));
         } finally {
             setDeleting(false);
         }
@@ -64,6 +68,7 @@ export default function CourseCurriculum() {
                         onEditLesson={(lesson) => setLessonModal({ mode: "edit", lesson })}
                         onDeleteLesson={(lesson) => setDeleteLessonTarget(lesson)}
                         onManageQuiz={(lesson) => setQuizModal({ lesson })}
+                        onManageDiscussion={(lesson) => setDiscussionModal({ lesson })}
                         onTogglePublish={async (lesson) => {
                             await coursesApi.toggleLessonPublish(lesson.id);
                             reload();
@@ -105,6 +110,8 @@ export default function CourseCurriculum() {
                 }}
             />
 
+            <DiscussionModal target={discussionModal} onClose={() => setDiscussionModal(null)} />
+
             <ConfirmDialog
                 open={Boolean(deleteModuleTarget)}
                 onClose={() => setDeleteModuleTarget(null)}
@@ -128,7 +135,7 @@ export default function CourseCurriculum() {
     );
 }
 
-function ModuleCard({ module, onEditModule, onDeleteModule, onAddLesson, onEditLesson, onDeleteLesson, onTogglePublish, onManageQuiz }) {
+function ModuleCard({ module, onEditModule, onDeleteModule, onAddLesson, onEditLesson, onDeleteLesson, onTogglePublish, onManageQuiz, onManageDiscussion }) {
     return (
         <div className="rounded-2xl border border-[#e7ece5] bg-white p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
@@ -160,6 +167,7 @@ function ModuleCard({ module, onEditModule, onDeleteModule, onAddLesson, onEditL
                         <ActionMenu>
                             <ActionMenuItem onClick={() => onEditLesson(lesson)}>Edit</ActionMenuItem>
                             <ActionMenuItem onClick={() => onManageQuiz(lesson)}>{lesson.has_quiz ? "Edit quiz" : "+ Quiz"}</ActionMenuItem>
+                            <ActionMenuItem onClick={() => onManageDiscussion(lesson)}>Q&A</ActionMenuItem>
                             <ActionMenuItem onClick={() => onTogglePublish(lesson)}>{lesson.status === "published" ? "Unpublish" : "Publish"}</ActionMenuItem>
                             <ActionMenuItem danger onClick={() => onDeleteLesson(lesson)}>
                                 Delete
@@ -516,6 +524,152 @@ function QuizBuilderModal({ target, onClose, onSaved }) {
                         </div>
                     </div>
                 </form>
+            )}
+        </Modal>
+    );
+}
+
+function timeAgo(dateString) {
+    const minutes = Math.floor((Date.now() - new Date(dateString).getTime()) / 60000);
+    if (minutes < 1) return "just now";
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    if (hours < 24) return `${hours}h ago`;
+    return `${Math.floor(hours / 24)}d ago`;
+}
+
+/**
+ * The instructor's view of a lesson's Q&A - reachable only from their own
+ * course's curriculum, so (unlike the student-side CoursePlayer view) every
+ * post here can be deleted: the backend's own owner-or-admin check is what
+ * actually enforces that, this just doesn't bother hiding the button.
+ */
+function DiscussionModal({ target, onClose }) {
+    const toast = useToast();
+    const open = Boolean(target);
+    const [questions, setQuestions] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+    const [answerDrafts, setAnswerDrafts] = useState({});
+    const [answering, setAnswering] = useState(null);
+
+    const load = useCallback(() => {
+        if (!target) return;
+        setLoading(true);
+        setError("");
+        discussionsApi
+            .listQuestions(target.lesson.id, { limit: 50 })
+            .then((res) => setQuestions(res.data))
+            .catch((err) => setError(apiErrorMessage(err)))
+            .finally(() => setLoading(false));
+    }, [target]);
+
+    useEffect(() => {
+        load();
+    }, [load]);
+
+    const postAnswer = async (questionId) => {
+        const body = (answerDrafts[questionId] || "").trim();
+        if (!body) return;
+        setAnswering(questionId);
+        try {
+            await discussionsApi.createAnswer(questionId, body);
+            setAnswerDrafts((d) => ({ ...d, [questionId]: "" }));
+            load();
+        } catch (err) {
+            setError(apiErrorMessage(err));
+        } finally {
+            setAnswering(null);
+        }
+    };
+
+    const removeQuestion = async (id) => {
+        if (!confirm("Delete this question and all its answers?")) return;
+        try {
+            await discussionsApi.deleteQuestion(id);
+            load();
+        } catch (err) {
+            toast.error(apiErrorMessage(err));
+        }
+    };
+
+    const removeAnswer = async (id) => {
+        if (!confirm("Delete this answer?")) return;
+        try {
+            await discussionsApi.deleteAnswer(id);
+            load();
+        } catch (err) {
+            toast.error(apiErrorMessage(err));
+        }
+    };
+
+    return (
+        <Modal open={open} onClose={onClose} title={target ? `Q&A for "${target.lesson.title}"` : "Q&A"} maxWidth="max-w-2xl">
+            {error && <p className="mb-3 text-sm font-medium text-rose-600">{error}</p>}
+            {loading ? (
+                <p className="text-sm text-[#8a948b]">Loading...</p>
+            ) : questions.length === 0 ? (
+                <p className="text-sm text-[#8a948b]">No questions on this lesson yet.</p>
+            ) : (
+                <ul className="space-y-4">
+                    {questions.map((question) => (
+                        <li key={question.id} className="rounded-xl bg-[#f8faf7] p-4">
+                            <div className="flex items-start justify-between gap-2">
+                                <div>
+                                    <p className="text-sm font-semibold text-[#344638]">{question.author_name}</p>
+                                    <p className="text-xs text-[#8a948b]">{timeAgo(question.created_at)}</p>
+                                </div>
+                                <button onClick={() => removeQuestion(question.id)} className="text-xs text-rose-600 hover:underline">
+                                    Delete
+                                </button>
+                            </div>
+                            <p className="mt-1.5 text-sm text-[#4a564c]">{question.body}</p>
+
+                            {question.answers?.length > 0 && (
+                                <ul className="mt-3 space-y-2.5 border-l-2 border-[#dde6dc] pl-3">
+                                    {question.answers.map((answer) => (
+                                        <li key={answer.id}>
+                                            <div className="flex items-start justify-between gap-2">
+                                                <p className="text-xs font-semibold text-[#344638]">
+                                                    {answer.author_name}
+                                                    {answer.author_role !== "student" && (
+                                                        <span className="ml-1.5 rounded-full bg-[#eaf2e8] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#355f40]">
+                                                            Instructor
+                                                        </span>
+                                                    )}
+                                                </p>
+                                                <button onClick={() => removeAnswer(answer.id)} className="text-xs text-rose-600 hover:underline">
+                                                    Delete
+                                                </button>
+                                            </div>
+                                            <p className="text-xs text-[#8a948b]">{timeAgo(answer.created_at)}</p>
+                                            <p className="mt-1 text-sm text-[#4a564c]">{answer.body}</p>
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
+
+                            <div className="mt-3 flex gap-2">
+                                <input
+                                    className="flex-1 rounded-xl border border-[#dbe3da] px-3 py-1.5 text-xs"
+                                    placeholder="Write an answer..."
+                                    value={answerDrafts[question.id] || ""}
+                                    onChange={(e) => setAnswerDrafts((d) => ({ ...d, [question.id]: e.target.value }))}
+                                    maxLength={2000}
+                                />
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    onClick={() => postAnswer(question.id)}
+                                    disabled={answering === question.id || !(answerDrafts[question.id] || "").trim()}
+                                    className="px-3 py-1.5 text-xs"
+                                >
+                                    {answering === question.id ? "Posting..." : "Reply"}
+                                </Button>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
             )}
         </Modal>
     );

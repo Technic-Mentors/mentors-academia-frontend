@@ -21,6 +21,9 @@ const ICONS = {
     mail: <Icon path={<><rect x="3" y="5" width="18" height="14" rx="2.2" /><path d="m4 7 8 6 8-6" /></>} />,
     certificate: <Icon path={<><circle cx="12" cy="8" r="5.2" /><path d="m8.5 12.5-1.4 7 4.9-2.6 4.9 2.6-1.4-7" /></>} />,
     quote: <Icon path={<><path d="M7 7h4v4a4 4 0 0 1-4 4v2a6 6 0 0 0 6-6V7Z" /><path d="M15 7h4v4a4 4 0 0 1-4 4v2a6 6 0 0 0 6-6V7Z" /></>} />,
+    payment: <Icon path={<><rect x="2.5" y="5" width="19" height="14" rx="2.2" /><path d="M2.5 9.5h19" /><path d="M6 15h4" /></>} />,
+    users: <Icon path={<><circle cx="8.5" cy="7.5" r="3.2" /><path d="M2.5 20c0-3.6 2.7-6 6-6s6 2.4 6 6" /><path d="M15.5 5.2a3.2 3.2 0 0 1 0 6.4" /><path d="M17.5 14.3c2.6.4 4 2.6 4 5.7" /></>} />,
+    path: <Icon path={<><circle cx="5.5" cy="6" r="2.3" /><circle cx="12" cy="18" r="2.3" /><circle cx="18.5" cy="6" r="2.3" /><path d="M7.4 7.4 10 15.5" /><path d="M16.6 7.4 14 15.5" /></>} />,
     store: <Icon path={<><path d="M3 9.5 4.3 4h15.4L21 9.5" /><path d="M4 9.5h16V20H4Z" /><path d="M9 20v-5h6v5" /></>} />,
     logout: <Icon path={<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>} />,
     chevron: <Icon className="h-3.5 w-3.5" path={<path d="m6 9 6 6 6-6" />} />
@@ -35,6 +38,7 @@ const NAV_GROUPS = [
         items: [
             { to: "/admin/categories", label: "Categories", icon: "tag" },
             { to: "/admin/course-review", label: "Course review", icon: "review" },
+            { to: "/admin/learning-paths", label: "Learning paths", icon: "path" },
             { to: "/admin/certificates", label: "Certificates", icon: "certificate" }
         ]
     },
@@ -42,8 +46,10 @@ const NAV_GROUPS = [
         label: "Operations",
         items: [
             { to: "/admin/instructor-applications", label: "Instructor applications", icon: "instructor" },
+            { to: "/admin/payments", label: "Payments", icon: "payment" },
             { to: "/admin/testimonials", label: "Testimonials", icon: "quote" },
-            { to: "/admin/contact-messages", label: "Contact messages", icon: "mail" }
+            { to: "/admin/contact-messages", label: "Contact messages", icon: "mail" },
+            { to: "/admin/users", label: "Users", icon: "users" }
         ]
     }
 ];
@@ -55,8 +61,8 @@ function NavItem({ item, onClick }) {
             end={item.end}
             onClick={onClick}
             className={({ isActive }) =>
-                `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                    isActive ? "bg-[#eaf2e8] text-[#355f40]" : "text-[#69776c] hover:bg-[#f5f8f3] hover:text-[#365a3e]"
+                `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
+                    isActive ? "bg-[#2541a8] font-bold text-white" : "font-bold text-[#69776c] hover:bg-[#f5f8f3] hover:text-[#365a3e]"
                 }`
             }
         >
@@ -76,7 +82,7 @@ export default function AdminLayout() {
         <>
             <div className="flex h-[4.5rem] items-center justify-between border-b border-[#e9eee7] px-5">
                 <Link to="/" onClick={closeMenu} className="inline-flex items-center gap-2">
-                    <img src="/mentors-logo.png" alt="Mentors Academia" className="h-8 w-auto object-contain" />
+                    <img src="/mentors-logo.png" alt="Mentors Academia" className="h-12 w-auto object-contain" />
                 </Link>
                 <button onClick={closeMenu} aria-label="Close menu" className="grid h-9 w-9 place-items-center rounded-lg text-xl text-[#758277] lg:hidden">
                     ×
@@ -171,7 +177,7 @@ export default function AdminLayout() {
                         </div>
                     </div>
                 </header>
-                <main className="min-h-[calc(100vh-4.5rem)] px-4 py-5 sm:px-6 sm:py-7 lg:px-9 lg:py-9">
+                <main className="admin-page min-h-[calc(100vh-4.5rem)] px-4 py-5 sm:px-6 sm:py-7 lg:px-9 lg:py-9">
                     <div className="mx-auto w-full max-w-7xl">
                         <Outlet />
                     </div>

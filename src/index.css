@@ -21,3 +21,38 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .dashboard-page th { color: #607462; font-weight: 600; }
 .dashboard-page th, .dashboard-page td { border-bottom: 1px solid #edf0eb; padding: 0.85rem 0.75rem; text-align: left; }
 .dashboard-page tbody tr:last-child td { border-bottom: 0; }
+
+@keyframes celebrate-pop {
+    0% { opacity: 0; transform: scale(0.92) translateY(4px); }
+    60% { opacity: 1; transform: scale(1.02) translateY(0); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+.celebrate-pop { animation: celebrate-pop 0.4s ease-out; }
+
+@keyframes flame-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.12); }
+}
+.flame-pulse { animation: flame-pulse 1.6s ease-in-out infinite; }
+
+@keyframes toast-in {
+    0% { opacity: 0; transform: translateY(-8px) scale(0.97); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+.toast-in { animation: toast-in 0.25s ease-out; }
+
+@keyframes badge-pop {
+    0% { opacity: 0; transform: scale(0.6) rotate(-8deg); }
+    70% { opacity: 1; transform: scale(1.08) rotate(3deg); }
+    100% { opacity: 1; transform: scale(1) rotate(0); }
+}
+.badge-pop { animation: badge-pop 0.5s cubic-bezier(.34,1.56,.64,1); }
+
+.admin-page thead tr { background-color: #fdf1e4; }
+.admin-page thead th, .admin-page thead tr { color: #c06a16; }
+
+/* Sticky-footer layout: push Pagination to the bottom of the content area
+   instead of leaving empty space below it when a page has little data. */
+.dashboard-page, .admin-page { display: flex; flex-direction: column; }
+.dashboard-page > div, .admin-page > div { display: flex; flex: 1 1 auto; flex-direction: column; }
+.dashboard-page > div > :first-child, .admin-page > div > :first-child { display: flex; flex: 1 1 auto; flex-direction: column; }

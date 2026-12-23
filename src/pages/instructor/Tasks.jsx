@@ -3,6 +3,7 @@ import { useParams, useOutletContext, Link } from "react-router-dom";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
 import * as tasksApi from "../../api/tasks.js";
 import { apiErrorMessage } from "../../api/client.js";
+import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Button from "../../components/Button.jsx";
 import Modal from "../../components/Modal.jsx";
@@ -12,6 +13,7 @@ import FormField, { inputClass } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 
 export default function InstructorTasks() {
+    const toast = useToast();
     const routeParams = useParams();
     const outlet = useOutletContext();
     const courseId = outlet?.course?.id ?? routeParams.courseId;
@@ -29,7 +31,7 @@ export default function InstructorTasks() {
             setDeleteTarget(null);
             refetch();
         } catch (err) {
-            alert(apiErrorMessage(err));
+            toast.error(apiErrorMessage(err));
         } finally {
             setDeleting(false);
         }
@@ -52,7 +54,12 @@ export default function InstructorTasks() {
                     {data.map((task) => (
                         <div key={task.id} className="flex items-center justify-between gap-3 rounded-xl border border-[#e7ece5] bg-white p-4">
                             <Link to={`/instructor/tasks/${task.id}/submissions`} className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-semibold text-[#344638]">{task.title}</p>
+                                <p className="truncate text-sm font-semibold text-[#344638]">
+                                    {task.title}
+                                    {task.is_peer_reviewed ? (
+                                        <span className="ml-2 rounded-full bg-[#eef1ec] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#6c7f6e]">Peer reviewed</span>
+                                    ) : null}
+                                </p>
                                 <p className="mt-1 text-xs text-[#8a948b]">
                                     {task.total_marks ? `${task.total_marks} marks` : "No marks set"}
                                     {task.due_date ? ` · due ${new Date(task.due_date).toLocaleDateString()}` : ""}
@@ -91,7 +98,7 @@ function toDateInputValue(value) {
 }
 
 function TaskFormModal({ courseId, target, onClose, onSaved }) {
-    const [fields, setFields] = useState({ title: "", description: "", totalMarks: "", dueDate: "" });
+    const [fields, setFields] = useState({ title: "", description: "", totalMarks: "", dueDate: "", isPeerReviewed: false });
     const [attachment, setAttachment] = useState(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
@@ -107,9 +114,10 @@ function TaskFormModal({ courseId, target, onClose, onSaved }) {
                           title: target.task.title,
                           description: target.task.description || "",
                           totalMarks: target.task.total_marks || "",
-                          dueDate: toDateInputValue(target.task.due_date)
+                          dueDate: toDateInputValue(target.task.due_date),
+                          isPeerReviewed: Boolean(target.task.is_peer_reviewed)
                       }
-                    : { title: "", description: "", totalMarks: "", dueDate: "" }
+                    : { title: "", description: "", totalMarks: "", dueDate: "", isPeerReviewed: false }
             );
             setAttachment(null);
             setError("");
@@ -126,6 +134,7 @@ function TaskFormModal({ courseId, target, onClose, onSaved }) {
                 description: fields.description || undefined,
                 totalMarks: fields.totalMarks || undefined,
                 dueDate: fields.dueDate || undefined,
+                isPeerReviewed: fields.isPeerReviewed,
                 attachment
             };
             if (isEdit) await tasksApi.updateTask(target.task.id, payload);
@@ -156,6 +165,14 @@ function TaskFormModal({ courseId, target, onClose, onSaved }) {
                         <input type="date" className={inputClass} value={fields.dueDate} onChange={(e) => setFields({ ...fields, dueDate: e.target.value })} />
                     </FormField>
                 </div>
+                <label className="mb-4 flex items-center gap-2 text-sm text-[#344638]">
+                    <input
+                        type="checkbox"
+                        checked={fields.isPeerReviewed}
+                        onChange={(e) => setFields({ ...fields, isPeerReviewed: e.target.checked })}
+                    />
+                    Peer reviewed - auto-assign 2 classmates to review each submission anonymously
+                </label>
                 <FormField label={isEdit ? "Replace attachment (optional)" : "Attachment (optional)"}>
                     <input type="file" onChange={(e) => setAttachment(e.target.files?.[0] || null)} />
                     {isEdit && target.task.attachment_url && !attachment && (

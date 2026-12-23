@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import * as categoriesApi from "../../api/categories.js";
 import { apiErrorMessage } from "../../api/client.js";
+import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Button from "../../components/Button.jsx";
 import Modal from "../../components/Modal.jsx";
@@ -10,6 +11,7 @@ import FormField, { inputClass } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 
 export default function AdminCategories() {
+    const toast = useToast();
     const [categories, setCategories] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState("");
@@ -40,7 +42,7 @@ export default function AdminCategories() {
             setDeleteTarget(null);
             await load();
         } catch (err) {
-            alert(apiErrorMessage(err));
+            toast.error(apiErrorMessage(err));
         } finally {
             setDeleting(false);
         }
@@ -82,7 +84,7 @@ export default function AdminCategories() {
             {visible.length === 0 ? (
                 <EmptyState title={search ? "No categories match your search" : "No categories yet"} />
             ) : (
-                <div className="overflow-hidden rounded-2xl border border-[#e9ebf1] bg-white">
+                <div className="overflow-hidden rounded-xl border border-[#e9ebf1] bg-white">
                     {/* Table on sm+ screens */}
                     <table className="hidden w-full text-left text-sm sm:table">
                         <thead>

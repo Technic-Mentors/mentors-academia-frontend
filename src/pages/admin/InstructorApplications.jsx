@@ -2,24 +2,31 @@ import { useState } from "react";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
 import * as instructorsApi from "../../api/instructors.js";
 import { apiErrorMessage } from "../../api/client.js";
+import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import PromptDialog from "../../components/PromptDialog.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
+import DateRangeFilter from "../../components/DateRangeFilter.jsx";
+import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
+import Pill from "../../components/Pill.jsx";
+
+const STATUS_TONE = { pending: "warning", approved: "success", rejected: "danger" };
 
 export default function InstructorApplications() {
-    const fetcher = (params) => instructorsApi.listApplications({ ...params, status: "pending" });
-    const { data, pagination, isLoading, error, setPage, setLimit, refetch } = usePaginatedList(fetcher, {});
+    const toast = useToast();
+    const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(instructorsApi.listApplications, {});
     const [rejectTarget, setRejectTarget] = useState(null);
     const [rejecting, setRejecting] = useState(false);
+    const [filtersOpen, setFiltersOpen] = useFilterToggle();
 
     const approve = async (id) => {
         try {
             await instructorsApi.approveApplication(id);
             refetch();
         } catch (err) {
-            alert(apiErrorMessage(err));
+            toast.error(apiErrorMessage(err));
         }
     };
 
@@ -30,7 +37,7 @@ export default function InstructorApplications() {
             setRejectTarget(null);
             refetch();
         } catch (err) {
-            alert(apiErrorMessage(err));
+            toast.error(apiErrorMessage(err));
         } finally {
             setRejecting(false);
         }
@@ -42,21 +49,47 @@ export default function InstructorApplications() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Instructor applications" }]} />
-            <div className="mb-5">
-                <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Instructor applications</h2>
-                <p className="mt-1 text-sm text-[#6b7589]">Review pending applications to teach on Mentors Academia.</p>
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                    <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Instructor applications</h2>
+                    <p className="mt-1 text-sm text-[#6b7589]">Every application to teach on Mentors Academia.</p>
+                </div>
+                <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
+            </div>
+
+            <div className="mb-4">
+                <SearchFilterBar
+                    open={filtersOpen}
+                    filters={
+                        <>
+                            <select
+                                aria-label="Filter by application status"
+                                value={params.status || ""}
+                                onChange={(e) => setFilter("status", e.target.value || undefined)}
+                                className="rounded-full border border-[#e4e7ec] bg-white px-3 py-1.5 text-sm font-medium text-[#44546b] outline-none focus:border-[#F69133]"
+                            >
+                                <option value="">All statuses</option>
+                                <option value="pending">Pending</option>
+                                <option value="approved">Approved</option>
+                                <option value="rejected">Rejected</option>
+                            </select>
+                            <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
+                        </>
+                    }
+                />
             </div>
 
             {data.length === 0 ? (
-                <EmptyState title="No pending applications" />
+                <EmptyState title="No applications found" subtitle="Try a different status filter." />
             ) : (
-                <div className="overflow-x-auto rounded-2xl border border-[#e9ebf1] bg-white">
+                <div className="overflow-x-auto rounded-xl border border-[#e9ebf1] bg-white">
                     <table className="w-full min-w-[680px] text-left text-sm">
                         <thead>
                             <tr className="border-b border-[#f0f1f5] bg-[#fafbfc] text-xs font-semibold uppercase tracking-wide text-[#8a94a6]">
                                 <th className="px-5 py-3">Applicant</th>
                                 <th className="px-5 py-3">Qualification</th>
                                 <th className="px-5 py-3">Resume</th>
+                                <th className="px-5 py-3">Status</th>
                                 <th className="px-5 py-3 text-right">Actions</th>
                             </tr>
                         </thead>
@@ -88,13 +121,20 @@ export default function InstructorApplications() {
                                             <span className="text-[#8a94a6]">—</span>
                                         )}
                                     </td>
+                                    <td className="px-5 py-4">
+                                        <Pill tone={STATUS_TONE[app.status] || "neutral"}>{app.status}</Pill>
+                                    </td>
                                     <td className="px-5 py-4 text-right">
-                                        <ActionMenu tone="admin">
-                                            <ActionMenuItem onClick={() => approve(app.id)}>Approve</ActionMenuItem>
-                                            <ActionMenuItem danger onClick={() => setRejectTarget(app)}>
-                                                Reject
-                                            </ActionMenuItem>
-                                        </ActionMenu>
+                                        {app.status === "pending" ? (
+                                            <ActionMenu tone="admin">
+                                                <ActionMenuItem onClick={() => approve(app.id)}>Approve</ActionMenuItem>
+                                                <ActionMenuItem danger onClick={() => setRejectTarget(app)}>
+                                                    Reject
+                                                </ActionMenuItem>
+                                            </ActionMenu>
+                                        ) : (
+                                            <span className="text-xs text-[#8a94a6]">—</span>
+                                        )}
                                     </td>
                                 </tr>
                             ))}

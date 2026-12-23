@@ -21,7 +21,17 @@ export default function ActionMenu({ tone = "default", label = "Actions", button
             return;
         }
         const rect = triggerRef.current.getBoundingClientRect();
-        setPosition({ top: rect.bottom + 6, right: Math.max(8, window.innerWidth - rect.right) });
+        // Estimate the panel's height from its item count so it can flip
+        // upward when there isn't enough room below (e.g. the last row in a
+        // table), instead of overflowing past the bottom of the viewport.
+        const estimatedHeight = Children.count(children) * 40 + 12;
+        const spaceBelow = window.innerHeight - rect.bottom;
+        const openUpward = spaceBelow < estimatedHeight + 12 && rect.top > spaceBelow;
+        setPosition({
+            top: openUpward ? undefined : rect.bottom + 6,
+            bottom: openUpward ? window.innerHeight - rect.top + 6 : undefined,
+            right: Math.max(8, window.innerWidth - rect.right)
+        });
         setOpen(true);
     };
 
@@ -50,8 +60,10 @@ export default function ActionMenu({ tone = "default", label = "Actions", button
                 aria-haspopup="true"
                 aria-expanded={open}
                 aria-label={label}
-                className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-lg leading-none transition ${
-                    tone === "admin" ? "text-[#6b7589] hover:bg-[#f7f8fa] hover:text-[#2c3752]" : "text-[#8a948b] hover:bg-[#f5f8f3] hover:text-[#344638]"
+                className={`inline-grid h-8 w-8 shrink-0 place-items-center rounded-full border text-lg font-bold leading-none transition ${
+                    tone === "admin"
+                        ? "border-[#e4e7ec] bg-white text-[#44546b] hover:border-[#c7ccd6] hover:bg-[#f7f8fa] hover:text-[#2c3752]"
+                        : "border-[#e6ece5] bg-white text-[#5c6b5e] hover:border-[#cddbc9] hover:bg-[#f5f8f3] hover:text-[#344638]"
                 } ${buttonClassName}`}
             >
                 ⋮
@@ -71,9 +83,9 @@ export default function ActionMenu({ tone = "default", label = "Actions", button
                         />
                         <div
                             role="menu"
-                            style={{ position: "fixed", top: position.top, right: position.right }}
-                            className={`z-50 w-44 overflow-hidden rounded-2xl border bg-white py-1.5 shadow-xl ${
-                                tone === "admin" ? "border-[#e7eaf0]" : "border-[#e7ece5]"
+                            style={{ position: "fixed", top: position.top, bottom: position.bottom, right: position.right }}
+                            className={`z-50 w-48 overflow-hidden rounded-2xl border bg-white py-1.5 shadow-xl ${
+                                tone === "admin" ? "border-[#e7eaf0] divide-y divide-[#f0f1f5]" : "border-[#e7ece5] divide-y divide-[#eff2ed]"
                             }`}
                             onClick={(event) => event.stopPropagation()}
                         >
@@ -98,8 +110,12 @@ export function ActionMenuItem({ onClick, danger = false, disabled = false, tone
                 closeMenu?.();
                 onClick?.(event);
             }}
-            className={`block w-full px-4 py-2.5 text-left text-sm transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                danger ? "text-rose-600 hover:bg-rose-50" : tone === "admin" ? "text-[#2c3752] hover:bg-[#f7f8fa]" : "text-[#344638] hover:bg-[#f5f8f3]"
+            className={`block w-full px-4 py-2.5 text-left text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                danger
+                    ? "text-rose-600 hover:bg-rose-50"
+                    : tone === "admin"
+                    ? "text-[#2c3752] hover:bg-[#eef1f7] hover:text-[#2541a8]"
+                    : "text-[#344638] hover:bg-[#eaf2e8] hover:text-[#355f40]"
             }`}
         >
             {children}

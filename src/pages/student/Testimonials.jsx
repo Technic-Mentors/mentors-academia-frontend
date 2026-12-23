@@ -61,35 +61,45 @@ export default function StudentTestimonials() {
         );
     }
 
+    const rating = Number(fields.rating);
+
     return (
-        <div className="max-w-md">
-            <h2 className="text-lg font-semibold mb-1 text-[#26392e]">Share your experience</h2>
-            <p className="mb-4 text-sm text-[#7b877d]">Tell other learners what studying here has been like. Approved testimonials are featured on our home page.</p>
-            {error && <p className="text-red-600 text-sm mb-3">{error}</p>}
-            <form onSubmit={submit}>
-                <FormField label="Your rating">
-                    <select className={inputClass} value={fields.rating} onChange={(e) => setFields((f) => ({ ...f, rating: e.target.value }))}>
-                        {[5, 4, 3, 2, 1].map((n) => (
-                            <option key={n} value={n}>
-                                {"★".repeat(n)}
-                                {"☆".repeat(5 - n)}
-                            </option>
-                        ))}
-                    </select>
-                </FormField>
+        <div className="mx-auto max-w-md rounded-2xl border border-[#e7ece5] bg-white p-6 text-center sm:p-8">
+            <span className="text-3xl" aria-hidden="true">
+                ✨
+            </span>
+            <h2 className="mt-2 text-lg font-bold text-[#26392e]">How was your learning experience?</h2>
+            <p className="mt-1 text-xs text-[#7b877d]">Approved testimonials are featured on our home page.</p>
+
+            {error && <p className="mt-3 text-sm font-medium text-rose-600">{error}</p>}
+
+            <form onSubmit={submit} className="mt-5 text-left">
+                <div className="mb-5 flex justify-center gap-1.5">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                        <button
+                            key={n}
+                            type="button"
+                            onClick={() => setFields((f) => ({ ...f, rating: String(n) }))}
+                            aria-label={`${n} star${n === 1 ? "" : "s"}`}
+                            className={`text-3xl leading-none transition hover:scale-110 ${n <= rating ? "text-[#f0a525]" : "text-[#d8ddd6]"}`}
+                        >
+                            {n <= rating ? "★" : "☆"}
+                        </button>
+                    ))}
+                </div>
                 <FormField label="Your testimonial">
                     <textarea
                         className={inputClass}
                         rows={5}
                         maxLength={1000}
-                        placeholder="What did you enjoy most about learning here?"
+                        placeholder="Share your thoughts..."
                         value={fields.message}
                         onChange={(e) => setFields((f) => ({ ...f, message: e.target.value }))}
                         required
                     />
                 </FormField>
-                <Button type="submit" disabled={saving}>
-                    {saving ? "Submitting..." : "Submit testimonial"}
+                <Button type="submit" disabled={saving} className="w-full">
+                    {saving ? "Submitting..." : "Submit Feedback"}
                 </Button>
             </form>
         </div>

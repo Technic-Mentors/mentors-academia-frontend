@@ -9,6 +9,7 @@
 
 const unsplash = (photoId, w = 900) => `https://images.unsplash.com/${photoId}?auto=format&fit=crop&w=${w}&q=80`;
 const avatar = (imgNumber) => `https://i.pravatar.cc/300?img=${imgNumber}`;
+const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString();
 
 export const DEMO_CATEGORIES = [
     { id: 1, name: "Web Development", slug: "web-development", image_url: unsplash("photo-1498050108023-c5249f4df085", 600) },
@@ -72,7 +73,7 @@ export const DEMO_INSTRUCTORS = [
 const findInstructor = (id) => DEMO_INSTRUCTORS.find((i) => i.id === id);
 const findCategory = (id) => DEMO_CATEGORIES.find((c) => c.id === id);
 
-function course({ id, slug, title, description, categoryId, instructorId, level, duration, durationHours, photo, outcomes, prerequisites, audience, modules }) {
+function course({ id, slug, title, description, categoryId, instructorId, level, duration, durationHours, price, photo, outcomes, prerequisites, audience, modules }) {
     return {
         id,
         slug,
@@ -85,8 +86,13 @@ function course({ id, slug, title, description, categoryId, instructorId, level,
         level,
         duration_text: duration,
         duration_hours: durationHours || null,
+        price: price || null,
         thumbnail_url: unsplash(photo),
         status: "published",
+        // Staggered, deterministic creation dates (newer course = higher id)
+        // so date-range filtering on the admin/instructor course lists has
+        // something real to filter against in demo/offline mode.
+        created_at: daysAgo(400 - (id - 1000) * 20),
         outcomes,
         prerequisites,
         target_audience: audience,
@@ -118,6 +124,7 @@ export const DEMO_COURSES = [
         instructorId: 101,
         level: "beginner",
         duration: "8 weeks",
+        price: 25, // a showcase paid course - the demo student has no pre-seeded enrollment here, so the full lock -> pay -> admin-approve flow is reachable
         photo: "photo-1498050108023-c5249f4df085",
         outcomes: [
             "Build responsive websites with HTML & CSS",

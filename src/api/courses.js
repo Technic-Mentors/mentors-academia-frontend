@@ -54,6 +54,15 @@ export const getCourseBySlug = (slug) =>
             return demoStore.demoGetCourseBySlug(slug);
         });
 
+export const getRecommendedCourses = (courseId) =>
+    api
+        .get(`/courses/${courseId}/recommendations`)
+        .then((r) => r.data.data)
+        .catch((err) => {
+            if (!isOffline(err)) throw err;
+            return demoStore.demoGetRecommendedCourses(courseId);
+        });
+
 export const createCourse = ({ thumbnail, ...fields }) =>
     api
         .post("/courses", toFormData(fields, { thumbnail }), {

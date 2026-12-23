@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
 import * as tasksApi from "../../api/tasks.js";
+import * as peerReviewsApi from "../../api/peerReviews.js";
 import { apiErrorMessage } from "../../api/client.js";
+import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Button from "../../components/Button.jsx";
+import Modal from "../../components/Modal.jsx";
 import Pagination from "../../components/Pagination.jsx";
 
 export default function Grading() {
@@ -33,10 +36,13 @@ export default function Grading() {
 }
 
 function SubmissionRow({ submission, taskId, onGraded }) {
+    const toast = useToast();
     const [marks, setMarks] = useState(submission.obtained_marks ?? "");
     const [saving, setSaving] = useState(false);
+    const [peerModalOpen, setPeerModalOpen] = useState(false);
 
     const graded = submission.obtained_marks !== null && submission.obtained_marks !== undefined;
+    const hasPeerReviews = submission.peer_reviews_assigned > 0;
 
     const grade = async () => {
         setSaving(true);
@@ -44,7 +50,7 @@ function SubmissionRow({ submission, taskId, onGraded }) {
             await tasksApi.gradeSubmission(taskId, submission.id, Number(marks));
             onGraded();
         } catch (err) {
-            alert(apiErrorMessage(err));
+            toast.error(apiErrorMessage(err));
         } finally {
             setSaving(false);
         }
@@ -64,6 +70,15 @@ function SubmissionRow({ submission, taskId, onGraded }) {
                     View attachment
                 </a>
             )}
+            {hasPeerReviews && (
+                <button
+                    onClick={() => setPeerModalOpen(true)}
+                    className="mt-2 block text-xs font-semibold text-[#6c7f6e] hover:underline"
+                >
+                    Peer reviews: {submission.peer_reviews_submitted}/{submission.peer_reviews_assigned} submitted
+                    {submission.peer_avg_score != null ? ` · avg ${Number(submission.peer_avg_score).toFixed(1)}` : ""}
+                </button>
+            )}
             <div className="mt-3 flex items-center gap-2">
                 <input
                     type="number"
@@ -77,6 +92,46 @@ function SubmissionRow({ submission, taskId, onGraded }) {
                     {saving ? "Saving..." : "Save grade"}
                 </Button>
             </div>
+
+            <PeerReviewsModal open={peerModalOpen} onClose={() => setPeerModalOpen(false)} submissionId={submission.id} />
         </div>
+    );
+}
+
+function PeerReviewsModal({ open, onClose, submissionId }) {
+    const [reviews, setReviews] = useState(null);
+
+    useEffect(() => {
+        if (!open) return;
+        setReviews(null);
+        peerReviewsApi.listReviewsForSubmission(submissionId).then(setReviews).catch(() => setReviews([]));
+    }, [open, submissionId]);
+
+    return (
+        <Modal open={open} onClose={onClose} title="Peer reviews" maxWidth="max-w-lg">
+            {!reviews ? (
+                <p className="text-sm text-[#8a948b]">Loading...</p>
+            ) : reviews.length === 0 ? (
+                <p className="text-sm text-[#8a948b]">No peer reviews yet.</p>
+            ) : (
+                <ul className="space-y-3">
+                    {reviews.map((review, i) => (
+                        <li key={review.id} className="rounded-xl bg-[#f8faf7] p-3">
+                            <p className="text-xs font-semibold text-[#344638]">
+                                Reviewer {i + 1} ({review.reviewer_name})
+                            </p>
+                            {review.submitted_at ? (
+                                <>
+                                    <p className="mt-1 text-sm font-semibold text-[#52765b]">Score: {review.score}</p>
+                                    {review.feedback && <p className="mt-1 text-sm text-[#60705f]">{review.feedback}</p>}
+                                </>
+                            ) : (
+                                <p className="mt-1 text-xs text-amber-700">Not submitted yet</p>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </Modal>
     );
 }

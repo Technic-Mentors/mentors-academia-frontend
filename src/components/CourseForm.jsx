@@ -22,7 +22,8 @@ const emptyFields = {
     description: "",
     outcomes: "",
     prerequisites: "",
-    targetAudience: ""
+    targetAudience: "",
+    price: ""
 };
 
 /**
@@ -47,7 +48,8 @@ export default function CourseForm({ tone = "default", course, onSaved, onCancel
                   description: course.description || "",
                   outcomes: joinLines(course.outcomes),
                   prerequisites: joinLines(course.prerequisites),
-                  targetAudience: joinLines(course.target_audience)
+                  targetAudience: joinLines(course.target_audience),
+                  price: course.price ?? ""
               }
             : emptyFields
     );
@@ -132,6 +134,22 @@ export default function CourseForm({ tone = "default", course, onSaved, onCancel
                     If set, a student must spend at least this much time in the course before their certificate is issued.
                 </span>
             </FormField>
+            {tone === "admin" && (
+                <FormField label="Price (optional)">
+                    <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        className={inputClass}
+                        value={fields.price}
+                        onChange={update("price")}
+                        placeholder="Leave blank for a free course"
+                    />
+                    <span className="mt-1.5 block text-[11px] text-[#929c93]">
+                        If set, a student must upload proof of payment and be approved before they can access the course.
+                    </span>
+                </FormField>
+            )}
             <FormField label="Description">
                 <textarea className={inputClass} rows={4} value={fields.description} onChange={update("description")} />
             </FormField>

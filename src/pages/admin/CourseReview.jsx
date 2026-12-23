@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
 import * as coursesApi from "../../api/courses.js";
 import { apiErrorMessage } from "../../api/client.js";
+import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import Modal from "../../components/Modal.jsx";
@@ -11,7 +12,8 @@ import Pill from "../../components/Pill.jsx";
 import PromptDialog from "../../components/PromptDialog.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import CourseForm from "../../components/CourseForm.jsx";
-import { inputClass } from "../../components/FormField.jsx";
+import DateRangeFilter from "../../components/DateRangeFilter.jsx";
+import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
 
 const STATUS_TONE = {
     draft: "neutral",
@@ -31,11 +33,13 @@ const NEXT_STATUSES = {
 
 export default function CourseReview() {
     const navigate = useNavigate();
+    const toast = useToast();
     const [editing, setEditing] = useState(null);
     const [rejectTarget, setRejectTarget] = useState(null);
     const [rejecting, setRejecting] = useState(false);
     const [search, setSearch] = useState("");
     const [addingCourse, setAddingCourse] = useState(false);
+    const [filtersOpen, setFiltersOpen] = useFilterToggle();
     const fetcher = (params) => coursesApi.listCoursesForAdmin(params);
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(fetcher, {});
 
@@ -44,7 +48,7 @@ export default function CourseReview() {
             await coursesApi.publishCourse(id);
             refetch();
         } catch (err) {
-            alert(apiErrorMessage(err));
+            toast.error(apiErrorMessage(err));
         }
     };
 
@@ -56,7 +60,7 @@ export default function CourseReview() {
             setRejectTarget(null);
             refetch();
         } catch (err) {
-            alert(apiErrorMessage(err));
+            toast.error(apiErrorMessage(err));
         } finally {
             setRejecting(false);
         }
@@ -74,60 +78,74 @@ export default function CourseReview() {
             }
             refetch();
         } catch (err) {
-            alert(apiErrorMessage(err));
+            toast.error(apiErrorMessage(err));
         }
     };
 
-    const runSearch = () => setFilter("search", search.trim() || undefined);
+    useEffect(() => {
+        const timer = setTimeout(() => setFilter("search", search.trim() || undefined), 350);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [search]);
 
-    if (isLoading) return <LoadingSpinner />;
     if (error) return <ErrorState message={error} onRetry={refetch} />;
 
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Course review" }]} />
-            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">All courses</h2>
                     <p className="mt-1 text-sm text-[#6b7589]">Browse published courses and manage submissions waiting for review.</p>
                 </div>
-                <button
-                    onClick={() => setAddingCourse(true)}
-                    className="rounded-full bg-[#F69133] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#e07f22]"
-                >
-                    + Add course
-                </button>
+                <div className="flex items-center gap-2">
+                    <input
+                        className="w-40 rounded-full border border-[#e4e7ec] bg-white px-4 py-2 text-sm text-[#44546b] outline-none placeholder:text-[#a0aaa0] focus:border-[#F69133]"
+                        placeholder="Search by title..."
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        aria-label="Search courses"
+                    />
+                    <button
+                        onClick={() => setAddingCourse(true)}
+                        className="rounded-full bg-[#F69133] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#e07f22]"
+                    >
+                        + Add course
+                    </button>
+                    <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
+                </div>
             </div>
 
-            <div className="mb-4 flex flex-wrap gap-2">
-                <input
-                    className={`${inputClass} max-w-xs`}
-                    placeholder="Search by title..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && runSearch()}
-                    onBlur={runSearch}
-                    aria-label="Search courses"
+            <div className="mb-4">
+                <SearchFilterBar
+                    open={filtersOpen}
+                    filters={
+                        <>
+                            <select
+                                aria-label="Filter courses by status"
+                                value={params.status || ""}
+                                onChange={(event) => setFilter("status", event.target.value || undefined)}
+                                className="rounded-full border border-[#e4e7ec] bg-white px-3 py-1.5 text-sm font-medium text-[#44546b] outline-none focus:border-[#F69133]"
+                            >
+                                <option value="">All statuses</option>
+                                <option value="draft">Draft</option>
+                                <option value="pending_review">Pending review</option>
+                                <option value="published">Published</option>
+                                <option value="rejected">Needs changes</option>
+                                <option value="archived">Archived</option>
+                            </select>
+                            <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
+                        </>
+                    }
                 />
-                <select
-                    aria-label="Filter courses by status"
-                    value={params.status || ""}
-                    onChange={(event) => setFilter("status", event.target.value || undefined)}
-                    className="rounded-full border border-[#e4e7ec] bg-white px-4 py-2.5 text-sm font-medium text-[#44546b] outline-none focus:border-[#F69133]"
-                >
-                    <option value="">All statuses</option>
-                    <option value="draft">Draft</option>
-                    <option value="pending_review">Pending review</option>
-                    <option value="published">Published</option>
-                    <option value="rejected">Needs changes</option>
-                    <option value="archived">Archived</option>
-                </select>
             </div>
 
-            {data.length === 0 ? (
+            {isLoading ? (
+                <LoadingSpinner />
+            ) : data.length === 0 ? (
                 <EmptyState title="No courses found" subtitle="Try another status filter or check again later." />
             ) : (
-                <div className="overflow-x-auto rounded-2xl border border-[#e9ebf1] bg-white">
+                <div className="overflow-x-auto rounded-xl border border-[#e9ebf1] bg-white">
                     <table className="w-full min-w-[760px] text-left text-sm">
                         <thead>
                             <tr className="border-b border-[#f0f1f5] bg-[#fafbfc] text-xs font-semibold uppercase tracking-wide text-[#8a94a6]">

@@ -1,28 +1,33 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
 import * as certificatesApi from "../../api/certificates.js";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
-import { inputClass } from "../../components/FormField.jsx";
 import CertificateViewerModal from "../../components/CertificateViewerModal.jsx";
+import DateRangeFilter from "../../components/DateRangeFilter.jsx";
+import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
 
 export default function AdminCertificates() {
     const [search, setSearch] = useState("");
     const [viewer, setViewer] = useState(null);
+    const [filtersOpen, setFiltersOpen] = useFilterToggle();
     const fetcher = (params) => certificatesApi.listAllCertificates(params);
-    const { data, pagination, isLoading, error, setPage, setLimit, setFilter, refetch } = usePaginatedList(fetcher, {});
+    const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(fetcher, {});
 
-    const runSearch = () => setFilter("search", search.trim() || undefined);
+    useEffect(() => {
+        const timer = setTimeout(() => setFilter("search", search.trim() || undefined), 350);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [search]);
 
-    if (isLoading) return <LoadingSpinner />;
     if (error) return <ErrorState message={error} onRetry={refetch} />;
 
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Certificates" }]} />
-            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
                     <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Certificates</h2>
                     <p className="mt-1 text-sm text-[#6b7589]">
@@ -30,27 +35,31 @@ export default function AdminCertificates() {
                         they finish a course.
                     </p>
                 </div>
-                <Link to="/admin/certificate-settings" className="text-sm font-semibold text-[#F69133] hover:text-[#e07f22]">
-                    Customize template ↗
-                </Link>
+                <div className="flex flex-wrap items-center gap-2">
+                    <input
+                        className="w-48 rounded-full border border-[#e4e7ec] bg-white px-4 py-2 text-sm text-[#44546b] outline-none placeholder:text-[#a0aaa0] focus:border-[#F69133]"
+                        placeholder="Search by student, course, or cert no..."
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        aria-label="Search certificates"
+                    />
+                    <Link to="/admin/certificate-settings" className="text-sm font-semibold text-[#F69133] hover:text-[#e07f22]">
+                        Customize template ↗
+                    </Link>
+                    <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
+                </div>
             </div>
 
-            <div className="mb-4 flex flex-wrap gap-2">
-                <input
-                    className={`${inputClass} max-w-xs`}
-                    placeholder="Search by student, course, or certificate no..."
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && runSearch()}
-                    onBlur={runSearch}
-                    aria-label="Search certificates"
-                />
+            <div className="mb-4">
+                <SearchFilterBar open={filtersOpen} filters={<DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />} />
             </div>
 
-            {data.length === 0 ? (
+            {isLoading ? (
+                <LoadingSpinner />
+            ) : data.length === 0 ? (
                 <EmptyState title="No certificates issued yet" subtitle="They'll show up here as soon as a student completes a course." />
             ) : (
-                <div className="overflow-x-auto rounded-2xl border border-[#e9ebf1] bg-white">
+                <div className="overflow-x-auto rounded-xl border border-[#e9ebf1] bg-white">
                     <table className="w-full min-w-[720px] text-left text-sm">
                         <thead>
                             <tr className="border-b border-[#f0f1f5] bg-[#fafbfc] text-xs font-semibold uppercase tracking-wide text-[#8a94a6]">

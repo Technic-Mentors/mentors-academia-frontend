@@ -3,6 +3,7 @@ import { useParams, Outlet, NavLink } from "react-router-dom";
 import * as coursesApi from "../../api/courses.js";
 import * as certificatesApi from "../../api/certificates.js";
 import { apiErrorMessage } from "../../api/client.js";
+import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState } from "../../components/Feedback.jsx";
 import Button from "../../components/Button.jsx";
 import Modal from "../../components/Modal.jsx";
@@ -36,6 +37,7 @@ const NAV_ITEMS = [
  * buttons that routed away to a separate page with no way back.
  */
 export default function CourseWorkspace() {
+    const toast = useToast();
     const { slug } = useParams();
     const [course, setCourse] = useState(null);
     const [error, setError] = useState(null);
@@ -61,20 +63,20 @@ export default function CourseWorkspace() {
             }
             load();
         } catch (err) {
-            alert(apiErrorMessage(err));
+            toast.error(apiErrorMessage(err));
         }
     };
 
     const generateCertificates = async () => {
         try {
             const res = await certificatesApi.generateCertificates(course.id);
-            alert(
+            toast.success(
                 res.data.length > 0
                     ? `Generated ${res.data.length} new certificate(s).`
                     : res.message || "No newly-eligible students to certify."
             );
         } catch (err) {
-            alert(apiErrorMessage(err));
+            toast.error(apiErrorMessage(err));
         }
     };
 
