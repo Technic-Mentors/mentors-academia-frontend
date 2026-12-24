@@ -13,8 +13,16 @@ const ADMIN_VARIANTS = {
     danger: "bg-rose-700 text-white hover:bg-rose-800 disabled:opacity-50"
 };
 
+// The student-portal theme's exact "primary buttons" color (#355f40) - opt-in
+// via `tone="student"` so the public/marketing site's existing green is unaffected.
+const STUDENT_VARIANTS = {
+    primary: "bg-[#355f40] text-white hover:bg-[#2a4d33] disabled:opacity-50",
+    secondary: "border border-[#dce5dc] bg-white text-[#526b58] hover:bg-[#f4f8f2] disabled:opacity-50",
+    danger: "bg-rose-700 text-white hover:bg-rose-800 disabled:opacity-50"
+};
+
 export default function Button({ variant = "primary", tone = "default", className = "", children, ...props }) {
-    const palette = tone === "admin" ? ADMIN_VARIANTS : VARIANTS;
+    const palette = tone === "admin" ? ADMIN_VARIANTS : tone === "student" ? STUDENT_VARIANTS : VARIANTS;
     return (
         <button
             className={`rounded-full px-5 py-2.5 text-sm font-semibold transition-colors ${palette[variant]} ${className}`}

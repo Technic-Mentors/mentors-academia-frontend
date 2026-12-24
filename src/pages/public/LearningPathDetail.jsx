@@ -50,7 +50,9 @@ export default function LearningPathDetail() {
                     </nav>
 
                     <div className="mt-6 flex flex-col items-center gap-6 rounded-3xl border border-[#d8e4d8] bg-white/70 p-6 sm:p-8 md:flex-row md:gap-8">
-                        <div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-[#244438] text-4xl text-white sm:h-24 sm:w-24">🚩</div>
+                        <div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl bg-[#355f40] p-3 sm:h-24 sm:w-24">
+                            <img src="/assets/learning-paths/flag.png" alt="" className="h-full w-full object-contain" />
+                        </div>
                         <div className="min-w-0 flex-1 text-center md:text-left">
                             <span className="inline-block rounded-full border border-[#d8e4d8] bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-[#52735b]">
                                 Specialization
@@ -73,6 +75,7 @@ export default function LearningPathDetail() {
 
             <div className="mx-auto grid max-w-7xl gap-8 px-5 py-9 sm:px-8 md:grid-cols-[1fr_310px] md:gap-12 md:py-12 lg:px-12">
                 <div className="space-y-6">
+                    <img src="/assets/learning-paths/path-graphic.png" alt="" className="hidden w-full rounded-2xl border border-[#e9ede7] bg-white sm:block" />
                     <h2 className="text-xl font-semibold tracking-tight text-[#26392e]">Your path, step by step</h2>
                     <div className="-mx-1 flex gap-1 overflow-x-auto pb-2 sm:flex-wrap sm:overflow-visible">
                         {path.courses?.map((course, index) => (
@@ -146,7 +149,7 @@ export default function LearningPathDetail() {
                             <button
                                 onClick={handleJoin}
                                 disabled={joinState === "loading"}
-                                className="mt-5 w-full rounded-full bg-[#244438] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#315b47] disabled:cursor-wait disabled:opacity-60"
+                                className="mt-5 w-full rounded-full bg-[#355f40] px-5 py-3.5 text-sm font-semibold text-white transition hover:bg-[#2a4d33] disabled:cursor-wait disabled:opacity-60"
                             >
                                 {joinState === "loading" ? "One moment…" : user ? "Join this path ↗" : "Sign in to join ↗"}
                             </button>

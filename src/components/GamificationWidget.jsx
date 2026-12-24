@@ -1,6 +1,22 @@
 import { useEffect, useState } from "react";
 import { getMyGamificationStats } from "../api/gamification.js";
 
+// Maps each fixed badge key (backend/modules/gamification/badges.js) to one
+// of the cropped badge-icon assets (public/assets/badges/, sourced from the
+// student-portal asset pack) instead of an emoji.
+const BADGE_ICONS = {
+    "first-course-completed": "/assets/badges/target.png",
+    "five-courses-completed": "/assets/badges/rocket.png",
+    "quiz-master": "/assets/badges/star.png",
+    "perfect-score": "/assets/badges/crown.png",
+    "seven-day-streak": "/assets/badges/chart.png",
+    "thirty-day-streak": "/assets/badges/trophy.png",
+    "first-certificate": "/assets/badges/book.png",
+    specialist: "/assets/badges/diamond.png"
+};
+
+const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
 /**
  * A compact "your streak + badges" strip for the student dashboard. Reads
  * current_streak/longest_streak and the fixed badge catalog (earned/locked)
@@ -15,70 +31,81 @@ export default function GamificationWidget() {
 
     if (!stats) return null;
 
-    const earnedBadges = stats.badges.filter((b) => b.earned);
-    const lockedBadges = stats.badges.filter((b) => !b.earned);
     // Purely decorative "last 7 days" bars - the backend only tracks the
     // rolling streak count, not a day-by-day log, so this stylizes that single
     // number into a little upward trend rather than fabricating real history.
     const bars = Array.from({ length: 7 }, (_, i) => Math.min(100, 30 + ((stats.currentStreak + i * 3) % 8) * 10));
+    const todayIndex = (new Date().getDay() + 6) % 7; // getDay(): 0=Sun..6=Sat -> 0=Mon..6=Sun
+
+    const badgeRow = stats.badges.slice(0, 4);
+    const progressList = stats.badges.filter((b) => b.goal).slice(0, 2);
 
     return (
         <div className="mb-5 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-[#e7ece5] bg-white p-5">
-                <p className="text-xs font-bold uppercase tracking-wide text-[#8a948b]">Daily Learning Streak</p>
-                <div className="mt-2 flex items-center gap-3">
-                    <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#fdf1e4] text-2xl ${stats.currentStreak > 0 ? "flame-pulse" : ""}`}>
-                        🔥
+            <div className="rounded-2xl bg-[#1f3b2b] p-5 text-white">
+                <div className="flex items-center justify-between">
+                    <p className="flex items-center gap-1.5 text-sm font-bold">🔥 Daily Learning Streak</p>
+                    <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold">
+                        📅 {stats.currentStreak} day{stats.currentStreak === 1 ? "" : "s"}
                     </span>
-                    <div>
-                        <p className="text-2xl font-bold tracking-tight text-[#344638]">
-                            {stats.currentStreak} <span className="text-sm font-medium text-[#8a948b]">day{stats.currentStreak === 1 ? "" : "s"}</span>
-                        </p>
-                        <p className="text-xs text-[#8a948b]">
-                            {stats.longestStreak > stats.currentStreak ? `Best: ${stats.longestStreak} days - keep it up! 🔥` : "Keep it up! 🔥"}
-                        </p>
-                    </div>
                 </div>
-                <div className="mt-4 flex h-10 items-end gap-1.5">
+                <div className="mt-3 flex items-center gap-3">
+                    <img
+                        src="/assets/progress/flame.png"
+                        alt=""
+                        className={`h-14 w-14 shrink-0 ${stats.currentStreak > 0 ? "flame-pulse" : ""}`}
+                    />
+                    <p className="text-sm font-semibold text-[#cfe3d1]">Keep it up! 🔥</p>
+                </div>
+                <div className="mt-5 flex h-10 items-end gap-1.5">
                     {bars.map((h, i) => (
-                        <div key={i} className="flex-1 rounded-sm bg-[#cfe3d1]" style={{ height: `${h}%`, backgroundColor: i === bars.length - 1 ? "#52765b" : undefined }} />
+                        <div
+                            key={i}
+                            className="flex-1 rounded-sm bg-white/15"
+                            style={{ height: `${h}%`, backgroundColor: i === todayIndex ? "#ffffff" : undefined }}
+                        />
+                    ))}
+                </div>
+                <div className="mt-1.5 flex gap-1.5 text-[10px] font-medium text-[#9db8a4]">
+                    {DAY_LABELS.map((d, i) => (
+                        <span key={d} className={`flex-1 text-center ${i === todayIndex ? "font-bold text-white" : ""}`}>
+                            {d}
+                        </span>
                     ))}
                 </div>
             </div>
 
-            <div className="rounded-2xl border border-[#e7ece5] bg-white p-5">
+            <div className="rounded-2xl bg-[#1f3b2b] p-5 text-white">
                 <div className="flex items-center justify-between">
-                    <p className="text-xs font-bold uppercase tracking-wide text-[#8a948b]">Your Achievements</p>
-                    <span className="text-xs font-semibold text-[#8a948b]">
-                        {earnedBadges.length} of {stats.badges.length} earned
+                    <p className="flex items-center gap-1.5 text-sm font-bold">🏆 Your Achievements</p>
+                    <span className="text-xs font-semibold text-[#9db8a4]">
+                        {stats.badges.filter((b) => b.earned).length} of {stats.badges.length} earned
                     </span>
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    {stats.badges.slice(0, 4).map((badge) => (
+                <div className="mt-4 grid grid-cols-4 gap-2">
+                    {badgeRow.map((badge) => (
                         <div key={badge.key} title={badge.description} className="flex flex-col items-center gap-1.5 text-center">
-                            <span
-                                className={`grid h-12 w-12 place-items-center rounded-2xl text-xl ${
-                                    badge.earned ? "badge-pop bg-[#eaf2e8]" : "bg-[#f5f7f3] grayscale"
-                                }`}
-                            >
-                                {badge.earned ? badge.icon : "🔒"}
+                            <span className="badge-pop grid h-11 w-11 place-items-center rounded-full bg-white/10 p-2">
+                                <img src={BADGE_ICONS[badge.key]} alt="" className="h-full w-full object-contain" />
                             </span>
-                            <span className={`truncate text-[11px] font-semibold ${badge.earned ? "text-[#344638]" : "text-[#aab3ab]"}`}>{badge.title}</span>
+                            <span className="truncate text-[10px] font-semibold text-[#cfe3d1]">{badge.title}</span>
                         </div>
                     ))}
                 </div>
-                {lockedBadges.length > 0 && (
-                    <div className="mt-4 space-y-2 border-t border-[#f0f1ef] pt-3">
-                        {lockedBadges.slice(0, 2).map((badge) => {
-                            const pct = badge.goal ? Math.min(100, Math.round(((badge.progress || 0) / badge.goal) * 100)) : null;
-                            if (pct === null) return null;
+                {progressList.length > 0 && (
+                    <div className="mt-4 space-y-2.5 border-t border-white/10 pt-3">
+                        {progressList.map((badge) => {
+                            // Earned badges don't carry a live `progress` value from the API
+                            // (it's only computed for ones still in progress) - treat earned as complete.
+                            const current = badge.earned ? badge.goal : badge.progress || 0;
+                            const pct = Math.min(100, Math.round((current / badge.goal) * 100));
                             return (
                                 <div key={badge.key} title={badge.description}>
-                                    <div className="flex items-center justify-between text-[11px] font-medium text-[#8a948b]">
+                                    <div className="flex items-center justify-between text-[11px] font-medium text-[#cfe3d1]">
                                         <span className="truncate">{badge.title}</span>
-                                        <span className="shrink-0">{badge.progress || 0}/{badge.goal}</span>
+                                        <span className="shrink-0">{current}/{badge.goal}</span>
                                     </div>
-                                    <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-[#e7ece5]">
+                                    <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
                                         <div className="h-full rounded-full bg-[#9ab59b] transition-all duration-500" style={{ width: `${pct}%` }} />
                                     </div>
                                 </div>

@@ -48,6 +48,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .badge-pop { animation: badge-pop 0.5s cubic-bezier(.34,1.56,.64,1); }
 
+@keyframes fade-up {
+    0% { opacity: 0; transform: translateY(10px); }
+    100% { opacity: 1; transform: translateY(0); }
+}
+.fade-up { animation: fade-up 0.4s ease-out both; }
+
+@keyframes hero-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+}
+.hero-float { animation: hero-float 4s ease-in-out infinite; }
+
 .admin-page thead tr { background-color: #fdf1e4; }
 .admin-page thead th, .admin-page thead tr { color: #c06a16; }
 

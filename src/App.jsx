@@ -29,6 +29,7 @@ const SchoolDetail = lazy(() => import("./pages/public/SchoolDetail.jsx"));
 const Notifications = lazy(() => import("./pages/shared/Notifications.jsx"));
 
 const StudentMyCourses = lazy(() => import("./pages/student/MyCourses.jsx"));
+const StudentAllCourses = lazy(() => import("./pages/student/AllCourses.jsx"));
 const StudentCoursePlayer = lazy(() => import("./pages/student/CoursePlayer.jsx"));
 const StudentProfile = lazy(() => import("./pages/student/Profile.jsx"));
 const BecomeInstructor = lazy(() => import("./pages/student/BecomeInstructor.jsx"));
@@ -96,6 +97,7 @@ export default function App() {
                     }
                 >
                     <Route index element={<StudentMyCourses />} />
+                    <Route path="my-courses" element={<StudentAllCourses />} />
                     <Route path="courses/:enrollmentId" element={<StudentCoursePlayer />} />
                     <Route path="certificates" element={<StudentCertificates />} />
                     <Route path="wishlist" element={<StudentWishlist />} />

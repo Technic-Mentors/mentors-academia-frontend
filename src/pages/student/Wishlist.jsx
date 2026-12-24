@@ -5,8 +5,8 @@ import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Pagination from "../../components/Pagination.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
-import { courseGradient } from "../../utils/courseThumbnail.js";
+import PageHeader from "../../components/PageHeader.jsx";
+import { courseGradient, topicThumbnail } from "../../utils/courseThumbnail.js";
 
 export default function Wishlist() {
     const { data, pagination, isLoading, error, setPage, setLimit, refetch } = usePaginatedList(wishlistApi.listMyWishlist, {});
@@ -27,23 +27,45 @@ export default function Wishlist() {
 
     return (
         <div>
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/student" }, { label: "Wishlist" }]} />
-            <div className="mb-6">
-                <h2 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-[#344638]">
-                    <span className="text-rose-500">♥</span> My Wishlist
-                </h2>
-                <p className="mt-1 text-sm text-[#6b7589]">Save courses for later and never miss out!</p>
+            <PageHeader title="My Wishlist" subtitle="Save courses for later and never miss out!" />
+
+            <div className="fade-up relative mb-6 grid items-center gap-6 overflow-hidden rounded-3xl border border-[#e7ece5] bg-gradient-to-br from-[#eef6ef] to-[#dff0e1] p-6 sm:p-8 md:grid-cols-[auto_1fr_auto]">
+                <span className="absolute right-10 top-6 text-lg text-[#9ab59b]" aria-hidden="true">✦</span>
+                <span className="absolute bottom-8 left-16 hidden text-sm text-[#9ab59b] sm:block" aria-hidden="true">✦</span>
+                <img src="/assets/illustrations/wishlist.png" alt="" className="mx-auto h-36 w-36 shrink-0 sm:h-40 sm:w-40" />
+                <div className="min-w-0 text-center md:text-left">
+                    <h2 className="text-xl font-bold text-[#1f2e22] sm:text-2xl">
+                        Keep Your <span className="text-[#355f40]">Favorites</span> Close
+                    </h2>
+                    <p className="mt-2 max-w-md text-sm text-[#52664f] sm:text-base">
+                        Everything you've saved lives here - pick up right where you left off whenever you're ready to enroll.
+                    </p>
+                </div>
+                <div className="mx-auto shrink-0 rounded-2xl bg-white/90 px-6 py-4 text-center shadow-sm md:mx-0">
+                    <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-[#eaf2e8] text-lg text-rose-500">♥</span>
+                    <p className="mt-2 text-2xl font-bold text-[#1f2e22]">{pagination?.totalRecords ?? data.length}</p>
+                    <p className="text-xs font-medium text-[#6b7a6d]">Saved Courses</p>
+                </div>
             </div>
 
             {data.length === 0 ? (
-                <EmptyState title="Nothing saved yet" subtitle="Tap the heart on any course to save it here." />
+                <EmptyState illustration="/assets/empty-states/no-courses.png" title="Nothing saved yet" subtitle="Tap the heart on any course to save it here." />
             ) : (
+                <>
+                <div className="mb-4 flex items-center gap-2.5">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#eaf2e8] text-sm text-[#355f40]">📚</span>
+                    <h3 className="text-sm font-bold text-[#1f2e22]">Saved for Later</h3>
+                </div>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {data.map((course) => (
+                    {data.map((course) => {
+                        const topicSrc = topicThumbnail(course);
+                        return (
                         <div key={course.id} className="overflow-hidden rounded-2xl border border-[#e7ece5] bg-white">
                             <Link to={`/courses/${course.slug}`} className="block aspect-video w-full bg-[#eef2ed]">
                                 {course.thumbnail_url ? (
                                     <img src={course.thumbnail_url} alt="" className="h-full w-full object-cover" />
+                                ) : topicSrc ? (
+                                    <img src={topicSrc} alt="" className="h-full w-full object-cover" />
                                 ) : (
                                     <div className={`grid h-full w-full place-items-center bg-gradient-to-br text-3xl ${courseGradient(course.id)}`}>
                                         <span className="opacity-90">📚</span>
@@ -70,8 +92,10 @@ export default function Wishlist() {
                                 </div>
                             </div>
                         </div>
-                    ))}
+                        );
+                    })}
                 </div>
+                </>
             )}
             <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
         </div>

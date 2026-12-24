@@ -20,10 +20,14 @@ export function ErrorState({ message = "Something went wrong.", onRetry }) {
     );
 }
 
-export function EmptyState({ title = "Nothing here yet", subtitle }) {
+export function EmptyState({ title = "Nothing here yet", subtitle, illustration }) {
     return (
         <div className="px-5 py-12 text-center text-[#738176]">
-            <span className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-[#edf3ed] text-lg text-[#64836a]">✳</span>
+            {illustration ? (
+                <img src={illustration} alt="" className="mx-auto h-20 w-20 object-contain" />
+            ) : (
+                <span className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-[#edf3ed] text-lg text-[#64836a]">✳</span>
+            )}
             <p className="mt-3 font-semibold text-[#435447]">{title}</p>
             {subtitle && <p className="mt-1 text-sm">{subtitle}</p>}
         </div>

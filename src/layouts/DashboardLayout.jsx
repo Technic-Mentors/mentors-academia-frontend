@@ -26,12 +26,14 @@ const ICONS = {
     Tasks: <Icon path={<><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h10" /></>} />,
     Grading: <Icon path={<><path d="m9 12 2 2 4-4" /><circle cx="12" cy="12" r="9" /></>} />,
     logout: <Icon path={<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>} />,
-    store: <Icon path={<><path d="M3 9.5 4.3 4h15.4L21 9.5" /><path d="M4 9.5h16V20H4Z" /><path d="M9 20v-5h6v5" /></>} />
+    store: <Icon path={<><path d="M3 9.5 4.3 4h15.4L21 9.5" /><path d="M4 9.5h16V20H4Z" /><path d="M9 20v-5h6v5" /></>} />,
+    chevron: <Icon className="h-3.5 w-3.5" path={<path d="m6 9 6 6 6-6" />} />
 };
 
 export default function DashboardLayout({ title, links }) {
     const { user, logout } = useAuth();
     const [menuOpen, setMenuOpen] = useState(false);
+    const [profileOpen, setProfileOpen] = useState(false);
     const [searchParams, setSearchParams] = useSearchParams();
     const [search, setSearch] = useState(searchParams.get("q") || "");
     const portalBase = `/${links[0]?.to.split("/")[1]}`;
@@ -65,7 +67,7 @@ export default function DashboardLayout({ title, links }) {
                     onClick={closeMenu}
                     className={({ isActive }) =>
                         `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
-                            isActive ? "bg-[#2541a8] font-bold text-white" : "font-semibold text-[#aebfaf] hover:bg-white/10 hover:text-white"
+                            isActive ? "bg-[#2541a8] font-bold text-white" : "font-bold text-[#69776c] hover:bg-[#f5f8f3] hover:text-[#365a3e]"
                         }`
                     }
                 >
@@ -78,48 +80,46 @@ export default function DashboardLayout({ title, links }) {
 
     const sidebar = (
         <>
-            <div className="flex h-[4.5rem] items-center justify-between border-b border-white/10 px-5">
+            <div className="flex h-[4.5rem] items-center justify-between border-b border-[#e9eee7] px-5">
                 <Link to="/" onClick={closeMenu} className="inline-flex">
-                    <img src="/mentors-logo.png" alt="Mentors Academia" className="h-10 w-auto object-contain brightness-0 invert" />
+                    <img src="/mentors-logo.png" alt="Mentors Academia" className="h-12 w-auto object-contain" />
                 </Link>
-                <button onClick={closeMenu} aria-label="Close menu" className="grid h-9 w-9 place-items-center rounded-lg text-xl text-white/70 lg:hidden">
+                <button onClick={closeMenu} aria-label="Close menu" className="grid h-9 w-9 place-items-center rounded-lg text-xl text-[#758277] lg:hidden">
                     ×
                 </button>
             </div>
             {navigation}
-            <div className="border-t border-white/10 p-3">
-                <Link to="/" className="flex items-center gap-3 rounded-xl px-3 py-2 text-xs font-semibold text-[#aebfaf] transition hover:bg-white/10 hover:text-white">
+            <div className="border-t border-[#e9eee7] p-3">
+                <Link
+                    to="/"
+                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#69776c] transition hover:bg-[#f5f8f3] hover:text-[#365a3e]"
+                >
                     <span className="shrink-0">{ICONS.store}</span>
                     Visit public website
                 </Link>
-                <div className="mt-2 flex items-center gap-3 rounded-2xl bg-white/10 p-3">
-                    <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-white/15 text-sm font-semibold text-white">
-                        {user?.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : user?.name?.charAt(0).toUpperCase()}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-semibold text-white">{user?.name}</p>
-                        <p className="truncate text-[10px] capitalize text-[#aebfaf]">{user?.role?.replace("_", " ")}</p>
-                    </div>
-                    <button onClick={logout} title="Sign out" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#aebfaf] hover:bg-white/10 hover:text-white">
-                        {ICONS.logout}
-                    </button>
-                </div>
-                <DeveloperCredit className="mt-3 justify-center text-[10px] text-[#7f9382]" />
+                <button
+                    onClick={logout}
+                    className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#69776c] transition hover:bg-[#f5f8f3] hover:text-[#365a3e]"
+                >
+                    <span className="shrink-0">{ICONS.logout}</span>
+                    Log out
+                </button>
+                <DeveloperCredit className="mt-3 justify-center text-[10px] text-[#8a968b]" />
             </div>
         </>
     );
 
     return (
-        <div className="min-h-screen bg-[#f3f6f2] lg:flex">
-            <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col bg-[#13271c] lg:flex">{sidebar}</aside>
+        <div className="min-h-screen bg-[#f6f7fa] lg:flex">
+            <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-[#e6ebe4] bg-[#f9fbf8] lg:flex">{sidebar}</aside>
             {menuOpen && (
                 <div className="fixed inset-0 z-40 lg:hidden">
-                    <button onClick={closeMenu} aria-label="Close navigation" className="absolute inset-0 bg-[#0b1813]/50 backdrop-blur-[2px]" />
-                    <aside className="relative flex h-full w-[min(19rem,85vw)] flex-col bg-[#13271c] shadow-2xl">{sidebar}</aside>
+                    <button onClick={closeMenu} aria-label="Close navigation" className="absolute inset-0 bg-[#193126]/35 backdrop-blur-[2px]" />
+                    <aside className="relative flex h-full w-[min(19rem,85vw)] flex-col border-r border-[#e6ebe4] bg-[#f9fbf8] shadow-2xl">{sidebar}</aside>
                 </div>
             )}
             <div className="min-w-0 flex-1 lg:ml-64">
-                <header className="sticky top-0 z-20 flex h-[4.5rem] items-center justify-between border-b border-[#e7ece5] bg-white/95 px-4 backdrop-blur-xl sm:px-6 lg:px-9">
+                <header className="sticky top-0 z-20 flex h-[4.5rem] items-center justify-between border-b border-[#e7eaf0] bg-white px-4 sm:px-6 lg:px-9">
                     <div className="flex min-w-0 items-center gap-3">
                         <button
                             onClick={() => setMenuOpen(true)}
@@ -144,10 +144,32 @@ export default function DashboardLayout({ title, links }) {
                                 className="w-full rounded-full border border-[#e4eae2] bg-[#f8faf7] py-2 pl-9 pr-3 text-sm text-[#344638] outline-none placeholder:text-[#9aa89c] focus:border-[#9ab59b] focus:bg-white"
                             />
                         </div>
-                        <Link to={`${portalBase}/profile`} className="hidden max-w-40 shrink-0 truncate text-right text-xs font-semibold text-[#68776b] hover:text-[#315d49] sm:block">
-                            {user?.name}
-                        </Link>
                         <NotificationBell to={`${portalBase}/notifications`} />
+                        <div className="relative">
+                            <button
+                                onClick={() => setProfileOpen((v) => !v)}
+                                className="flex items-center gap-2 rounded-full border border-[#e4e7ec] py-1.5 pl-1.5 pr-3 text-sm font-semibold text-[#2c3752] hover:bg-[#f7f8fa]"
+                            >
+                                <span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-[#eef1f7] text-xs font-bold text-[#44546b]">
+                                    {user?.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : user?.name?.charAt(0).toUpperCase()}
+                                </span>
+                                <span className="hidden max-w-32 truncate sm:inline">{user?.name}</span>
+                                {ICONS.chevron}
+                            </button>
+                            {profileOpen && (
+                                <>
+                                    <button aria-label="Close menu" onClick={() => setProfileOpen(false)} className="fixed inset-0 z-40 cursor-default" />
+                                    <div className="absolute right-0 z-50 mt-2 w-48 overflow-hidden rounded-2xl border border-[#e7eaf0] bg-white py-1.5 shadow-xl">
+                                        <Link to={`${portalBase}/profile`} onClick={() => setProfileOpen(false)} className="block px-4 py-2.5 text-sm text-[#2c3752] hover:bg-[#f7f8fa]">
+                                            Profile
+                                        </Link>
+                                        <button onClick={logout} className="block w-full px-4 py-2.5 text-left text-sm text-rose-600 hover:bg-rose-50">
+                                            Log out
+                                        </button>
+                                    </div>
+                                </>
+                            )}
+                        </div>
                     </div>
                 </header>
                 <main className="dashboard-page min-h-[calc(100vh-4.5rem)] px-4 py-5 sm:px-6 sm:py-7 lg:px-9 lg:py-9">

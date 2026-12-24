@@ -73,37 +73,55 @@ export default function CoursePlayer() {
     const nextLesson = activeIndex >= 0 ? progress.lessons[activeIndex + 1] : null;
 
     return (
-        <div className="max-w-5xl">
-            <div className="mb-6">
-                <div className="mb-1 flex justify-between text-sm text-[#4a564c]">
-                    <span>Course progress</span>
-                    <span>{progress.percentComplete}%</span>
-                </div>
-                <div className="h-2 w-full rounded-full bg-[#eef2ed]">
-                    <div className="h-2 rounded-full bg-[#52765b]" style={{ width: `${progress.percentComplete}%` }} />
-                </div>
+        <div className="w-full">
+            <div className="fade-up relative mb-6 overflow-hidden rounded-3xl border border-[#d8e8da] bg-gradient-to-br from-[#eaf6ec] to-[#dcefe0] p-6 sm:p-8">
+                <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center">
+                    <div className="min-w-0">
+                        <h1 className="text-2xl font-bold text-[#1f2e22] sm:text-3xl">{progress.course?.title || "Your course"}</h1>
+                        {progress.course?.description && (
+                            <p className="mt-1.5 max-w-xl text-sm text-[#52664f] sm:text-base">{progress.course.description}</p>
+                        )}
 
-                {progress.requiredMinutes != null && (
-                    <div className="mt-3">
-                        <div className="mb-1 flex justify-between text-sm text-[#4a564c]">
-                            <span>Study time</span>
-                            <span>
-                                {formatMinutes(progress.timeSpentMinutes)} / {formatMinutes(progress.requiredMinutes)}
+                        <div className="mt-5 flex max-w-md items-center gap-3">
+                            <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-white/70">
+                                <div
+                                    className="h-full rounded-full bg-[#355f40] transition-all duration-500"
+                                    style={{ width: `${progress.percentComplete}%` }}
+                                />
+                            </div>
+                            <span className="shrink-0 text-sm font-bold text-[#1f2e22]">{progress.percentComplete}%</span>
+                        </div>
+
+                        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-[#344638]">
+                            <span className="flex items-center gap-1.5">
+                                <span className="grid h-5 w-5 place-items-center rounded-full bg-[#355f40] text-[9px] text-white">▶</span>
+                                {progress.lessons.length} Lessons
+                            </span>
+                            {progress.requiredMinutes != null && (
+                                <span className="flex items-center gap-1.5">
+                                    <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-[10px]">🕐</span>
+                                    {formatMinutes(progress.timeSpentMinutes)} / {formatMinutes(progress.requiredMinutes)}
+                                </span>
+                            )}
+                            <span className="flex items-center gap-1.5 capitalize">
+                                <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-[10px]">🏆</span>
+                                {progress.course?.level || "All levels"}
                             </span>
                         </div>
-                        <div className="h-2 w-full rounded-full bg-[#eef2ed]">
-                            <div
-                                className="h-2 rounded-full bg-[#7c6fd1]"
-                                style={{ width: `${Math.min(100, Math.round((progress.timeSpentMinutes / Math.max(progress.requiredMinutes, 1)) * 100))}%` }}
-                            />
-                        </div>
-                        {progress.percentComplete === 100 && progress.timeSpentMinutes < progress.requiredMinutes && (
-                            <p className="mt-1.5 text-xs text-[#8a948b]">
+
+                        {progress.requiredMinutes != null && progress.percentComplete === 100 && progress.timeSpentMinutes < progress.requiredMinutes && (
+                            <p className="mt-3 text-xs text-[#52664f]">
                                 Keep this page open to log study time - your certificate is issued once you reach the required time.
                             </p>
                         )}
                     </div>
-                )}
+
+                    <img
+                        src="/assets/illustrations/course-learning.png"
+                        alt=""
+                        className="hero-float mx-auto w-full max-w-[220px] object-contain sm:max-w-[280px] lg:max-w-[340px]"
+                    />
+                </div>
             </div>
 
             <div className="mb-5 flex gap-2 border-b border-[#e7ece5]">
@@ -148,7 +166,7 @@ export default function CoursePlayer() {
                             <div className="flex flex-wrap items-center justify-between gap-3">
                                 <h3 className="font-semibold text-[#344638]">{activeLesson.title}</h3>
                                 {activeLesson.status !== "completed" && (
-                                    <Button
+                                    <Button tone="student"
                                         onClick={() => markComplete(activeLesson.lesson_id, activeLesson.title)}
                                         disabled={completing}
                                         className="px-4 py-1.5 text-xs"
@@ -171,7 +189,7 @@ export default function CoursePlayer() {
                                 </div>
                             </div>
                             {nextLesson ? (
-                                <Button onClick={() => setActiveLessonId(nextLesson.lesson_id)} className="shrink-0 px-4 py-1.5 text-xs">
+                                <Button tone="student" onClick={() => setActiveLessonId(nextLesson.lesson_id)} className="shrink-0 px-4 py-1.5 text-xs">
                                     Continue
                                 </Button>
                             ) : (
@@ -186,7 +204,7 @@ export default function CoursePlayer() {
                                 <p className="text-[10px] font-bold uppercase tracking-wide text-[#8a948b]">Up next</p>
                                 <p className="mt-0.5 truncate text-sm font-semibold text-[#344638]">{nextLesson.title}</p>
                             </div>
-                            <Button onClick={() => setActiveLessonId(nextLesson.lesson_id)} className="shrink-0 px-4 py-1.5 text-xs">
+                            <Button tone="student" onClick={() => setActiveLessonId(nextLesson.lesson_id)} className="shrink-0 px-4 py-1.5 text-xs">
                                 Continue →
                             </Button>
                         </div>
@@ -404,7 +422,7 @@ function LessonQuiz({ lessonId }) {
                             </div>
                         ))}
                     </div>
-                    <Button onClick={submit} disabled={!allAnswered || submitting} className="mt-4 px-4 py-1.5 text-xs">
+                    <Button tone="student" onClick={submit} disabled={!allAnswered || submitting} className="mt-4 px-4 py-1.5 text-xs">
                         {submitting ? "Submitting..." : "Submit quiz"}
                     </Button>
                 </div>
@@ -511,7 +529,7 @@ function LessonDiscussion({ lessonId }) {
                     onChange={(e) => setNewQuestion(e.target.value)}
                     maxLength={2000}
                 />
-                <Button type="submit" disabled={posting || !newQuestion.trim()} className="px-4 py-2 text-xs">
+                <Button tone="student" type="submit" disabled={posting || !newQuestion.trim()} className="px-4 py-2 text-xs">
                     {posting ? "Posting..." : "Ask"}
                 </Button>
             </form>
@@ -571,7 +589,7 @@ function LessonDiscussion({ lessonId }) {
                                     onChange={(e) => setAnswerDrafts((d) => ({ ...d, [question.id]: e.target.value }))}
                                     maxLength={2000}
                                 />
-                                <Button
+                                <Button tone="student"
                                     variant="secondary"
                                     onClick={() => postAnswer(question.id)}
                                     disabled={answering === question.id || !(answerDrafts[question.id] || "").trim()}
@@ -695,7 +713,7 @@ function TaskCard({ task, onSubmitted }) {
                         onChange={(e) => setDescription(e.target.value)}
                     />
                     <input type="file" onChange={(e) => setAttachment(e.target.files?.[0] || null)} className="text-xs" />
-                    <Button type="submit" disabled={submitting || !description.trim()} className="px-4 py-1.5 text-xs">
+                    <Button tone="student" type="submit" disabled={submitting || !description.trim()} className="px-4 py-1.5 text-xs">
                         {submitting ? "Submitting..." : "Submit"}
                     </Button>
                 </form>

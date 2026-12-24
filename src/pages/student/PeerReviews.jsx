@@ -4,7 +4,7 @@ import * as peerReviewsApi from "../../api/peerReviews.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Pagination from "../../components/Pagination.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
+import PageHeader from "../../components/PageHeader.jsx";
 import { courseGradient } from "../../utils/courseThumbnail.js";
 
 export default function PeerReviews() {
@@ -17,13 +17,28 @@ export default function PeerReviews() {
 
     return (
         <div>
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/student" }, { label: "Peer reviews" }]} />
-            <div className="mb-5">
-                <h2 className="text-2xl font-semibold tracking-tight text-[#344638]">Peer reviews</h2>
-                <p className="mt-1 text-sm text-[#6b7589]">
-                    Classmates' submissions assigned to you to review. Reviews are anonymous - you won't see who
-                    submitted it, and they won't see who reviewed it.
-                </p>
+            <PageHeader
+                title="Peer Reviews"
+                subtitle="Classmates' submissions assigned to you to review. Reviews are anonymous - you won't see who submitted it, and they won't see who reviewed it."
+            />
+
+            <div className="fade-up relative mb-6 grid items-center gap-6 overflow-hidden rounded-3xl border border-[#e7ece5] bg-gradient-to-br from-[#eef6ef] to-[#dff0e1] p-6 sm:p-8 md:grid-cols-[auto_1fr_auto]">
+                <span className="absolute right-10 top-6 text-lg text-[#9ab59b]" aria-hidden="true">✦</span>
+                <span className="absolute bottom-8 left-16 hidden text-sm text-[#9ab59b] sm:block" aria-hidden="true">✦</span>
+                <img src="/assets/illustrations/peer-reviews.png" alt="" className="mx-auto h-36 w-36 shrink-0 sm:h-40 sm:w-40" />
+                <div className="min-w-0 text-center md:text-left">
+                    <h2 className="text-xl font-bold text-[#1f2e22] sm:text-2xl">
+                        Help Each Other <span className="text-[#355f40]">Grow</span>
+                    </h2>
+                    <p className="mt-2 max-w-md text-sm text-[#52664f] sm:text-base">
+                        Fair, anonymous feedback from fellow learners - your honest review helps someone improve.
+                    </p>
+                </div>
+                <div className="mx-auto shrink-0 rounded-2xl bg-white/90 px-6 py-4 text-center shadow-sm md:mx-0">
+                    <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-[#eaf2e8] text-lg text-[#355f40]">📝</span>
+                    <p className="mt-2 text-2xl font-bold text-[#1f2e22]">{pagination?.totalRecords ?? data.length}</p>
+                    <p className="text-xs font-medium text-[#6b7a6d]">{status === "pending" ? "Assigned to You" : "Completed"}</p>
+                </div>
             </div>
 
             <div className="mb-4 inline-flex gap-1 rounded-full border border-[#e7ece5] bg-[#f5f7f3] p-1">
@@ -42,13 +57,24 @@ export default function PeerReviews() {
             </div>
 
             {data.length === 0 ? (
-                <EmptyState title={status === "pending" ? "Nothing to review right now" : "No reviews submitted yet"} />
+                <EmptyState
+                    illustration="/assets/empty-states/pending.png"
+                    title={status === "pending" ? "Nothing to review right now" : "No reviews submitted yet"}
+                />
             ) : (
+                <>
+                <div className="mb-4 flex items-center gap-2.5">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#eaf2e8] text-sm text-[#355f40]">
+                        {status === "pending" ? "📝" : "✅"}
+                    </span>
+                    <h3 className="text-sm font-bold text-[#1f2e22]">{status === "pending" ? "To Review" : "Reviewed"}</h3>
+                </div>
                 <div className="space-y-3">
                     {data.map((review) => (
                         <ReviewCard key={review.id} review={review} readOnly={status === "submitted"} onSubmitted={refetch} />
                     ))}
                 </div>
+                </>
             )}
             <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
         </div>

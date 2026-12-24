@@ -12,20 +12,27 @@ export default function LearningPaths() {
         <div className="bg-[#fafbf8]">
             <section className="relative overflow-hidden bg-[#edf3ed]">
                 <div className="absolute -right-24 -top-48 h-[34rem] w-[34rem] rounded-full bg-[#d8e9dc]" />
-                <div className="relative mx-auto max-w-7xl px-5 py-12 sm:px-8 md:py-16 lg:px-12">
-                    <nav className="text-xs font-medium text-[#819087]">
-                        <Link to="/" className="hover:text-[#315d49]">Home</Link>
-                        <span className="mx-2">/</span>
-                        <span className="text-[#4b6253]">Learning paths</span>
-                    </nav>
-                    <p className="mt-6 text-xs font-bold uppercase tracking-[.2em] text-[#71927b]">Go further</p>
-                    <h1 className="mt-3 text-4xl font-semibold tracking-[-.05em] text-[#20352c] sm:text-5xl">
-                        Specializations worth <span className="font-serif font-normal italic text-[#528067]">finishing.</span>
-                    </h1>
-                    <p className="mt-3 max-w-xl text-sm leading-6 text-[#718078] sm:text-base">
-                        A curated sequence of courses that build on each other - complete every course in a path and earn a
-                        combined specialization certificate.
-                    </p>
+                <div className="relative mx-auto flex max-w-7xl flex-col items-center gap-6 px-5 py-12 sm:px-8 md:flex-row md:py-16 lg:px-12">
+                    <div className="min-w-0 flex-1 text-center md:text-left">
+                        <nav className="text-xs font-medium text-[#819087]">
+                            <Link to="/" className="hover:text-[#315d49]">Home</Link>
+                            <span className="mx-2">/</span>
+                            <span className="text-[#4b6253]">Learning paths</span>
+                        </nav>
+                        <p className="mt-6 text-xs font-bold uppercase tracking-[.2em] text-[#71927b]">Go further</p>
+                        <h1 className="mt-3 text-4xl font-semibold tracking-[-.05em] text-[#20352c] sm:text-5xl">
+                            Specializations worth <span className="font-serif font-normal italic text-[#528067]">finishing.</span>
+                        </h1>
+                        <p className="mt-3 max-w-xl text-sm leading-6 text-[#718078] sm:text-base">
+                            A curated sequence of courses that build on each other - complete every course in a path and earn a
+                            combined specialization certificate.
+                        </p>
+                    </div>
+                    <img
+                        src="/assets/illustrations/learning-paths.png"
+                        alt=""
+                        className="fade-up hidden w-full max-w-[280px] shrink-0 drop-shadow-sm md:block xl:max-w-[320px]"
+                    />
                 </div>
             </section>
 
@@ -46,6 +53,11 @@ export default function LearningPaths() {
                     </div>
                 )}
                 {!isLoading && !error && data.length > 0 && (
+                    <>
+                    <div className="mb-4 flex items-center gap-2.5">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#eaf2e8] text-sm text-[#355f40]">🧭</span>
+                        <h3 className="text-sm font-bold text-[#20352c]">Available Paths</h3>
+                    </div>
                     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                         {data.map((path) => (
                             <Link
@@ -80,6 +92,7 @@ export default function LearningPaths() {
                             </Link>
                         ))}
                     </div>
+                    </>
                 )}
                 <div className="mt-8">
                     <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />

@@ -181,12 +181,23 @@ function seed() {
     });
 
     // A task + ungraded submission on the instructor's published course, for Grading.jsx to show something.
+    // (pushed onto the array, not overwriting it - jsCourse already has the peer-reviewed task seeded above.)
     const taskId = genId();
-    store.tasks[jsCourse.id] = [
-        { id: taskId, course_id: jsCourse.id, title: "Build a small React component", description: "Submit a short component demonstrating props and state.", total_marks: 100, due_date: daysAgo(-7), attachment_url: null, created_at: daysAgo(9) }
-    ];
+    store.tasks[jsCourse.id].push({
+        id: taskId, course_id: jsCourse.id, title: "Build a small React component", description: "Submit a short component demonstrating props and state.", total_marks: 100, due_date: daysAgo(-7), attachment_url: null, created_at: daysAgo(9)
+    });
     store.submissions[taskId] = [
         { id: genId(), task_id: taskId, student_id: 9001, student_name: "Demo Student", description: "Here's my component - a small counter with increment/decrement.", attachment_url: null, obtained_marks: null, submitted_at: daysAgo(2) }
+    ];
+
+    // A task (graded) on the Python course too, so switching courses in demo
+    // mode still shows something on the Tasks tab - not just the JS course.
+    const pyTaskId = genId();
+    (store.tasks[pyCourse.id] = store.tasks[pyCourse.id] || []).push({
+        id: pyTaskId, course_id: pyCourse.id, title: "Analyze a real dataset", description: "Submit a short write-up of the dataset you cleaned and the insight you found.", total_marks: 50, due_date: null, attachment_url: null, created_at: daysAgo(30)
+    });
+    store.submissions[pyTaskId] = [
+        { id: genId(), task_id: pyTaskId, student_id: 9001, student_name: "Demo Student", description: "I cleaned a retail sales dataset and found that weekend sales outperform weekdays by ~22%.", attachment_url: null, obtained_marks: 45, submitted_at: daysAgo(33) }
     ];
 
     store.instructorApplications.push({
@@ -852,6 +863,7 @@ export function demoGetEnrollmentProgress(enrollmentId) {
     );
     const completed = lessons.filter((l) => l.status === "completed").length;
     return {
+        course: { title: course.title, description: course.description, level: course.level, totalLessons: lessons.length },
         percentComplete: lessons.length ? Math.round((completed / lessons.length) * 100) : 0,
         lessons,
         timeSpentMinutes: enrollment.time_spent_minutes || 0,

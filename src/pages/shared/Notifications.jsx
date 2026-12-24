@@ -29,13 +29,23 @@ export default function Notifications() {
     const unreadCount = data.filter((item) => !item.is_read).length;
 
     return (
-        <div className="mx-auto max-w-4xl">
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-                <div>
+        <div className="mx-auto max-w-5xl">
+            <div className="fade-up relative mb-6 grid items-center gap-6 overflow-hidden rounded-3xl border border-[#d8e4d8] bg-gradient-to-br from-[#eef6ef] to-[#dff0e1] p-6 sm:p-8 md:grid-cols-[auto_1fr_auto]">
+                <span className="absolute right-10 top-6 text-lg text-[#9ab59b]" aria-hidden="true">✦</span>
+                <span className="absolute bottom-8 left-16 hidden text-sm text-[#9ab59b] sm:block" aria-hidden="true">✦</span>
+                <img src="/assets/illustrations/notifications.png" alt="" className="mx-auto h-28 w-28 shrink-0 object-contain sm:h-32 sm:w-32" />
+                <div className="min-w-0 text-center md:text-left">
                     <p className="text-xs font-bold uppercase tracking-[.18em] text-[#71927b]">Stay in the loop</p>
-                    <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#26392e]">Notifications</h2>
-                    <p className="mt-1 text-sm text-[#7b877d]">Updates about your courses and account.</p>
+                    <h2 className="mt-1 text-xl font-bold text-[#1f2e22] sm:text-2xl">Notifications</h2>
+                    <p className="mt-2 max-w-md text-sm text-[#52664f] sm:text-base">Updates about your courses and account.</p>
                 </div>
+                <div className="mx-auto shrink-0 rounded-2xl bg-white/90 px-6 py-4 text-center shadow-sm md:mx-0">
+                    <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-[#eaf2e8] text-lg text-[#355f40]">🔔</span>
+                    <p className="mt-2 text-2xl font-bold text-[#1f2e22]">{unreadCount}</p>
+                    <p className="text-xs font-medium text-[#6b7a6d]">Unread</p>
+                </div>
+            </div>
+            <div className="mb-6 flex flex-wrap items-end justify-end gap-3">
                 <div className="flex items-center gap-2">
                     {unreadCount > 0 && (
                         <button onClick={markAllRead} className="text-xs font-semibold text-[#477453] hover:underline">
@@ -61,10 +71,19 @@ export default function Notifications() {
             {error && <ErrorState message={error} onRetry={refetch} />}
             {!isLoading && !error && data.length === 0 && (
                 <div className="rounded-3xl border border-dashed border-[#d8e2d8] bg-white">
-                    <EmptyState title={params.unread === "true" ? "You’re all caught up" : "No notifications yet"} subtitle="When there’s an update, you’ll find it here." />
+                    <EmptyState
+                        illustration="/assets/empty-states/no-messages.png"
+                        title={params.unread === "true" ? "You’re all caught up" : "No notifications yet"}
+                        subtitle="When there’s an update, you’ll find it here."
+                    />
                 </div>
             )}
             {!isLoading && !error && data.length > 0 && (
+                <>
+                <div className="mb-4 flex items-center gap-2.5">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#eaf2e8] text-sm text-[#355f40]">🔔</span>
+                    <h3 className="text-sm font-bold text-[#1f2e22]">Recent Updates</h3>
+                </div>
                 <div className="overflow-hidden rounded-3xl border border-[#e7ece5] bg-white">
                     {data.map((item) => (
                         <article key={item.id} className={`flex items-start gap-3 border-b border-[#eff2ed] p-4 last:border-0 sm:p-5 ${item.is_read ? "" : "bg-[#f7faf5]"}`}>
@@ -84,6 +103,7 @@ export default function Notifications() {
                         </article>
                     ))}
                 </div>
+                </>
             )}
             <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
         </div>
