@@ -49,11 +49,15 @@ export default function AdminTestimonials() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Testimonials" }]} />
-            <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+            <div className="fade-up relative mb-4 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
                 <div>
                     <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Testimonials</h2>
                     <p className="mt-1 text-sm text-[#6b7589]">Every testimonial students submit from their dashboard. Approved ones appear on the home page.</p>
                 </div>
+                <img src="/assets/admin/testimonials.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
+            </div>
+
+            <div className="mb-3 flex flex-wrap items-end justify-end gap-3">
                 <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
             </div>
 

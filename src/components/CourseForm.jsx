@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createCourse, updateCourse } from "../api/courses.js";
 import { listCategories } from "../api/categories.js";
 import { apiErrorMessage } from "../api/client.js";
-import FormField, { inputClass } from "./FormField.jsx";
+import FormField, { inputClass, adminInputClass, AdminUploadBox } from "./FormField.jsx";
 import Button from "./Button.jsx";
 
 const splitLines = (text) =>
@@ -55,6 +55,7 @@ export default function CourseForm({ tone = "default", course, onSaved, onCancel
     );
     const [thumbnail, setThumbnail] = useState(null);
     const [preview, setPreview] = useState(course?.thumbnail_url || "");
+    const fieldClass = tone === "admin" ? adminInputClass : inputClass;
 
     useEffect(() => {
         listCategories().then(setCategories).catch(() => {});
@@ -98,49 +99,53 @@ export default function CourseForm({ tone = "default", course, onSaved, onCancel
         <form onSubmit={onSubmit}>
             {error && <p className="mb-3 text-sm font-medium text-rose-600">{error}</p>}
             <FormField label="Title">
-                <input className={inputClass} value={fields.title} onChange={update("title")} required minLength={5} />
+                <input className={fieldClass} value={fields.title} onChange={update("title")} required minLength={5} placeholder="Enter course title" />
             </FormField>
-            <FormField label="Category">
-                <select className={inputClass} value={fields.categoryId} onChange={update("categoryId")} required>
-                    <option value="">Select a category</option>
-                    {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                            {c.name}
-                        </option>
-                    ))}
-                </select>
-            </FormField>
-            <FormField label="Level">
-                <select className={inputClass} value={fields.level} onChange={update("level")}>
-                    <option value="beginner">Beginner</option>
-                    <option value="intermediate">Intermediate</option>
-                    <option value="advanced">Advanced</option>
-                </select>
-            </FormField>
-            <FormField label="Duration">
-                <input className={inputClass} value={fields.durationText} onChange={update("durationText")} placeholder="e.g. 6 weeks" />
-            </FormField>
-            <FormField label="Estimated study time (hours, optional)">
-                <input
-                    type="number"
-                    min="0.5"
-                    step="0.5"
-                    className={inputClass}
-                    value={fields.durationHours}
-                    onChange={update("durationHours")}
-                    placeholder="e.g. 8"
-                />
-                <span className="mt-1.5 block text-[11px] text-[#929c93]">
-                    If set, a student must spend at least this much time in the course before their certificate is issued.
-                </span>
-            </FormField>
+            <div className="grid gap-3 sm:grid-cols-2">
+                <FormField label="Category">
+                    <select className={fieldClass} value={fields.categoryId} onChange={update("categoryId")} required>
+                        <option value="">Select category</option>
+                        {categories.map((c) => (
+                            <option key={c.id} value={c.id}>
+                                {c.name}
+                            </option>
+                        ))}
+                    </select>
+                </FormField>
+                <FormField label="Level">
+                    <select className={fieldClass} value={fields.level} onChange={update("level")}>
+                        <option value="beginner">Beginner</option>
+                        <option value="intermediate">Intermediate</option>
+                        <option value="advanced">Advanced</option>
+                    </select>
+                </FormField>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+                <FormField label="Duration">
+                    <input className={fieldClass} value={fields.durationText} onChange={update("durationText")} placeholder="e.g. 6 weeks" />
+                </FormField>
+                <FormField label="Study time (hours, optional)">
+                    <input
+                        type="number"
+                        min="0.5"
+                        step="0.5"
+                        className={fieldClass}
+                        value={fields.durationHours}
+                        onChange={update("durationHours")}
+                        placeholder="e.g. 8"
+                    />
+                </FormField>
+            </div>
+            <p className="-mt-3 mb-4 text-[11px] text-[#929c93]">
+                If study time is set, a student must spend at least this long in the course before their certificate is issued.
+            </p>
             {tone === "admin" && (
-                <FormField label="Price (optional)">
+                <FormField label="Price (PKR, optional)">
                     <input
                         type="number"
                         min="0"
                         step="0.01"
-                        className={inputClass}
+                        className={fieldClass}
                         value={fields.price}
                         onChange={update("price")}
                         placeholder="Leave blank for a free course"
@@ -151,21 +156,27 @@ export default function CourseForm({ tone = "default", course, onSaved, onCancel
                 </FormField>
             )}
             <FormField label="Description">
-                <textarea className={inputClass} rows={4} value={fields.description} onChange={update("description")} />
+                <textarea className={fieldClass} rows={4} value={fields.description} onChange={update("description")} />
             </FormField>
             <FormField label="Outcomes (one per line)">
-                <textarea className={inputClass} rows={3} value={fields.outcomes} onChange={update("outcomes")} />
+                <textarea className={fieldClass} rows={3} value={fields.outcomes} onChange={update("outcomes")} />
             </FormField>
             <FormField label="Prerequisites (one per line)">
-                <textarea className={inputClass} rows={2} value={fields.prerequisites} onChange={update("prerequisites")} />
+                <textarea className={fieldClass} rows={2} value={fields.prerequisites} onChange={update("prerequisites")} />
             </FormField>
             <FormField label="Target audience (one per line)">
-                <textarea className={inputClass} rows={2} value={fields.targetAudience} onChange={update("targetAudience")} />
+                <textarea className={fieldClass} rows={2} value={fields.targetAudience} onChange={update("targetAudience")} />
             </FormField>
             <FormField label="Thumbnail">
-                <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setThumbnail(e.target.files?.[0] || null)} />
-                {preview && (
-                    <img src={preview} alt="Thumbnail preview" className="mt-3 h-32 w-full max-w-xs rounded-xl border border-[#e4e9e3] object-cover" />
+                {tone === "admin" ? (
+                    <AdminUploadBox preview={preview} onChange={(e) => setThumbnail(e.target.files?.[0] || null)} accept="image/png,image/jpeg,image/webp" />
+                ) : (
+                    <>
+                        <input type="file" accept="image/png,image/jpeg,image/webp" onChange={(e) => setThumbnail(e.target.files?.[0] || null)} />
+                        {preview && (
+                            <img src={preview} alt="Thumbnail preview" className="mt-3 h-32 w-full max-w-xs rounded-xl border border-[#e4e9e3] object-cover" />
+                        )}
+                    </>
                 )}
                 <span className="mt-1.5 block text-[11px] text-[#929c93]">
                     If you don't upload one, the Mentors Academia logo is used as a placeholder until you add your own.

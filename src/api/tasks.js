@@ -63,11 +63,38 @@ export const listSubmissions = (taskId, params) =>
             return demoStore.demoListSubmissions(taskId, params);
         });
 
-export const gradeSubmission = (taskId, submissionId, obtainedMarks) =>
+export const gradeSubmission = (taskId, submissionId, obtainedMarks, criterionScores) =>
     api
-        .post(`/tasks/${taskId}/submissions/${submissionId}/grade`, { obtainedMarks })
+        .post(`/tasks/${taskId}/submissions/${submissionId}/grade`, { obtainedMarks, criterionScores })
         .then((r) => r.data.data)
         .catch((err) => {
             if (!isOffline(err)) throw err;
-            return demoStore.demoGradeSubmission(taskId, submissionId, obtainedMarks);
+            return demoStore.demoGradeSubmission(taskId, submissionId, obtainedMarks, criterionScores);
+        });
+
+export const getRubric = (taskId) =>
+    api
+        .get(`/tasks/${taskId}/rubric`)
+        .then((r) => r.data.data)
+        .catch((err) => {
+            if (!isOffline(err)) throw err;
+            return demoStore.demoGetRubric(taskId);
+        });
+
+export const saveRubric = (taskId, criteria) =>
+    api
+        .put(`/tasks/${taskId}/rubric`, { criteria })
+        .then((r) => r.data.data)
+        .catch((err) => {
+            if (!isOffline(err)) throw err;
+            return demoStore.demoSaveRubric(taskId, criteria);
+        });
+
+export const getCriterionScores = (taskId, studentId) =>
+    api
+        .get(studentId ? `/tasks/${taskId}/criterion-scores/${studentId}` : `/tasks/${taskId}/criterion-scores`)
+        .then((r) => r.data.data)
+        .catch((err) => {
+            if (!isOffline(err)) throw err;
+            return demoStore.demoGetCriterionScores(taskId, studentId);
         });

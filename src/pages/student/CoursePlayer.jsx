@@ -1,16 +1,42 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useParams } from "react-router-dom";
 import { getEnrollmentProgress, completeLesson, trackTime } from "../../api/enrollments.js";
 import * as quizzesApi from "../../api/quizzes.js";
 import * as discussionsApi from "../../api/discussions.js";
 import * as tasksApi from "../../api/tasks.js";
 import * as peerReviewsApi from "../../api/peerReviews.js";
+import * as resourcesApi from "../../api/resources.js";
+import * as announcementsApi from "../../api/announcements.js";
+import * as lessonNotesApi from "../../api/lessonNotes.js";
+import * as videoBookmarksApi from "../../api/videoBookmarks.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState } from "../../components/Feedback.jsx";
 import { apiErrorMessage } from "../../api/client.js";
 import { getYoutubeEmbedUrl } from "../../utils/youtube.js";
 import Button from "../../components/Button.jsx";
+import Icon from "../../components/Icon.jsx";
+import TaskCard from "../../components/TaskCard.jsx";
+
+// Loads the official YouTube IFrame API script once (not an npm package - a
+// plain <script> tag, so timestamp bookmarks can call getCurrentTime()/seekTo()
+// on an existing embed instead of needing a different player entirely).
+let youtubeApiPromise = null;
+function loadYoutubeApi() {
+    if (window.YT?.Player) return Promise.resolve(window.YT);
+    if (youtubeApiPromise) return youtubeApiPromise;
+    youtubeApiPromise = new Promise((resolve) => {
+        const previous = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = () => {
+            previous?.();
+            resolve(window.YT);
+        };
+        const tag = document.createElement("script");
+        tag.src = "https://www.youtube.com/iframe_api";
+        document.body.appendChild(tag);
+    });
+    return youtubeApiPromise;
+}
 
 export default function CoursePlayer() {
     const toast = useToast();
@@ -21,12 +47,19 @@ export default function CoursePlayer() {
     const [completing, setCompleting] = useState(false);
     const [activeTab, setActiveTab] = useState("lessons");
     const [justCompleted, setJustCompleted] = useState(null);
+    const youtubePlayerRef = useRef(null);
+    const videoRef = useRef(null);
 
     const load = useCallback(() => {
         getEnrollmentProgress(enrollmentId)
             .then((data) => {
                 setProgress(data);
-                setActiveLessonId((current) => current ?? (data.lessons.find((l) => l.status !== "completed") || data.lessons[0])?.lesson_id ?? null);
+                setActiveLessonId(
+                    (current) =>
+                        current ??
+                        (data.lessons.find((l) => l.status !== "completed" && !l.locked) || data.lessons[0])?.lesson_id ??
+                        null
+                );
             })
             .catch((err) => setError(apiErrorMessage(err)));
     }, [enrollmentId]);
@@ -63,13 +96,47 @@ export default function CoursePlayer() {
         }
     };
 
+    // Derived from progress (may still be null here, pre-load) so these can
+    // sit before the early returns below - every Hook in this component must
+    // run on every render, loading or not.
+    const activeLessonPreLoad = progress?.lessons.find((l) => l.lesson_id === activeLessonId) || progress?.lessons[0];
+    const rawEmbedUrl = activeLessonPreLoad ? getYoutubeEmbedUrl(activeLessonPreLoad.video_url) : null;
+    const youtubePlayerId = activeLessonPreLoad ? `yt-player-${activeLessonPreLoad.lesson_id}` : null;
+    const embedUrl = rawEmbedUrl ? `${rawEmbedUrl}?enablejsapi=1&origin=${window.location.origin}` : null;
+
+    // Wires the YouTube IFrame API to the current lesson's embed so bookmarks
+    // can read/seek its playback position - re-runs whenever the lesson (and
+    // therefore the iframe) changes.
+    useEffect(() => {
+        youtubePlayerRef.current = null;
+        if (!embedUrl || !youtubePlayerId) return undefined;
+        let cancelled = false;
+        loadYoutubeApi().then((YT) => {
+            if (cancelled) return;
+            youtubePlayerRef.current = new YT.Player(youtubePlayerId, {});
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [embedUrl, youtubePlayerId]);
+
     if (error) return <ErrorState message={error} />;
     if (!progress) return <LoadingSpinner />;
 
     const byModule = groupByModule(progress.lessons);
-    const activeLesson = progress.lessons.find((l) => l.lesson_id === activeLessonId) || progress.lessons[0];
-    const embedUrl = activeLesson ? getYoutubeEmbedUrl(activeLesson.video_url) : null;
+    const activeLesson = activeLessonPreLoad;
     const activeIndex = progress.lessons.findIndex((l) => l.lesson_id === activeLesson?.lesson_id);
+
+    const getCurrentPlaybackSeconds = () => {
+        if (youtubePlayerRef.current?.getCurrentTime) return Math.floor(youtubePlayerRef.current.getCurrentTime());
+        if (videoRef.current) return Math.floor(videoRef.current.currentTime);
+        return 0;
+    };
+
+    const seekPlaybackTo = (seconds) => {
+        if (youtubePlayerRef.current?.seekTo) youtubePlayerRef.current.seekTo(seconds, true);
+        else if (videoRef.current) videoRef.current.currentTime = seconds;
+    };
     const nextLesson = activeIndex >= 0 ? progress.lessons[activeIndex + 1] : null;
 
     return (
@@ -94,17 +161,17 @@ export default function CoursePlayer() {
 
                         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-medium text-[#344638]">
                             <span className="flex items-center gap-1.5">
-                                <span className="grid h-5 w-5 place-items-center rounded-full bg-[#355f40] text-[9px] text-white">▶</span>
+                                <span className="grid h-5 w-5 place-items-center rounded-full bg-[#355f40] text-white"><Icon name="play" className="h-3 w-3" /></span>
                                 {progress.lessons.length} Lessons
                             </span>
                             {progress.requiredMinutes != null && (
                                 <span className="flex items-center gap-1.5">
-                                    <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-[10px]">🕐</span>
+                                    <span className="grid h-5 w-5 place-items-center rounded-full bg-white"><Icon name="clock" className="h-3 w-3 text-[#355f40]" /></span>
                                     {formatMinutes(progress.timeSpentMinutes)} / {formatMinutes(progress.requiredMinutes)}
                                 </span>
                             )}
                             <span className="flex items-center gap-1.5 capitalize">
-                                <span className="grid h-5 w-5 place-items-center rounded-full bg-white text-[10px]">🏆</span>
+                                <span className="grid h-5 w-5 place-items-center rounded-full bg-white"><Icon name="trophy" className="h-3 w-3 text-[#355f40]" /></span>
                                 {progress.course?.level || "All levels"}
                             </span>
                         </div>
@@ -125,14 +192,19 @@ export default function CoursePlayer() {
             </div>
 
             <div className="mb-5 flex gap-2 border-b border-[#e7ece5]">
-                {[{ key: "lessons", label: "Lessons" }, { key: "tasks", label: "Tasks" }].map((tab) => (
+                {[
+                    { key: "lessons", label: "Lessons" },
+                    { key: "tasks", label: "Tasks" },
+                    { key: "announcements", label: "Announcements", icon: "megaphone" }
+                ].map((tab) => (
                     <button
                         key={tab.key}
                         onClick={() => setActiveTab(tab.key)}
-                        className={`border-b-2 px-3 pb-2.5 text-sm font-semibold transition ${
+                        className={`flex items-center gap-1.5 border-b-2 px-3 pb-2.5 text-sm font-semibold transition ${
                             activeTab === tab.key ? "border-[#52765b] text-[#344638]" : "border-transparent text-[#8a948b] hover:text-[#52765b]"
                         }`}
                     >
+                        {tab.icon && <Icon name={tab.icon} className="h-3.5 w-3.5" />}
                         {tab.label}
                     </button>
                 ))}
@@ -140,14 +212,21 @@ export default function CoursePlayer() {
 
             {activeTab === "tasks" ? (
                 <CourseTasksPanel courseId={progress.enrollment.course_id} />
+            ) : activeTab === "announcements" ? (
+                <CourseAnnouncementsPanel courseId={progress.enrollment.course_id} />
             ) : (
             <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
                 <div>
+                    {activeLesson?.locked ? (
+                        <LockedLessonPanel lesson={activeLesson} />
+                    ) : (
+                    <>
                     <div className="overflow-hidden rounded-2xl border border-[#e7ece5] bg-black">
                         {embedUrl ? (
                             <div className="aspect-video">
                                 <iframe
                                     key={embedUrl}
+                                    id={youtubePlayerId}
                                     src={embedUrl}
                                     title={activeLesson.title}
                                     className="h-full w-full"
@@ -156,7 +235,7 @@ export default function CoursePlayer() {
                                 />
                             </div>
                         ) : activeLesson?.video_url ? (
-                            <video key={activeLesson.video_url} controls className="aspect-video w-full bg-black" src={activeLesson.video_url} />
+                            <video key={activeLesson.video_url} ref={videoRef} controls className="aspect-video w-full bg-black" src={activeLesson.video_url} />
                         ) : (
                             <div className="grid aspect-video place-items-center bg-[#f5f7f3] text-sm text-[#8a948b]">No video for this lesson yet</div>
                         )}
@@ -182,7 +261,7 @@ export default function CoursePlayer() {
                     {justCompleted && (
                         <div className="celebrate-pop mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#f3e4bd] bg-[#fdf6e9] p-4">
                             <div className="flex min-w-0 items-center gap-3">
-                                <span className="text-2xl">🏆</span>
+                                <Icon name="trophy" className="h-7 w-7 shrink-0 text-[#c9951f]" />
                                 <div className="min-w-0">
                                     <p className="font-semibold text-[#5a4a1f]">Great Job!</p>
                                     <p className="truncate text-xs text-[#8a7b4a]">You marked "{justCompleted}" complete.</p>
@@ -193,7 +272,10 @@ export default function CoursePlayer() {
                                     Continue
                                 </Button>
                             ) : (
-                                <span className="shrink-0 text-xs font-semibold text-[#8a7b4a]">🎉 Course complete!</span>
+                                <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-[#8a7b4a]">
+                                    <Icon name="trophy" className="h-3.5 w-3.5" />
+                                    Course complete!
+                                </span>
                             )}
                         </div>
                     )}
@@ -210,8 +292,20 @@ export default function CoursePlayer() {
                         </div>
                     )}
 
+                    {activeLesson && (activeLesson.video_url || embedUrl) && (
+                        <LessonBookmarks
+                            key={`bm-${activeLesson.lesson_id}`}
+                            lessonId={activeLesson.lesson_id}
+                            getCurrentSeconds={getCurrentPlaybackSeconds}
+                            seekTo={seekPlaybackTo}
+                        />
+                    )}
+                    {activeLesson && <LessonNotes key={`notes-${activeLesson.lesson_id}`} lessonId={activeLesson.lesson_id} />}
                     {activeLesson?.has_quiz && <LessonQuiz key={activeLesson.lesson_id} lessonId={activeLesson.lesson_id} />}
+                    {activeLesson?.has_resources && <LessonResources key={`res-${activeLesson.lesson_id}`} lessonId={activeLesson.lesson_id} />}
                     {activeLesson && <LessonDiscussion key={activeLesson.lesson_id} lessonId={activeLesson.lesson_id} />}
+                    </>
+                    )}
                 </div>
 
                 <div className="space-y-4">
@@ -238,11 +332,19 @@ export default function CoursePlayer() {
                                                             : "bg-[#eef2ed] text-[#6b7a6d]"
                                                     }`}
                                                 >
-                                                    {isDone ? "✓" : idx + 1}
+                                                    {lesson.locked ? <Icon name="lock" className="h-3 w-3" /> : isDone ? "✓" : idx + 1}
                                                 </span>
-                                                <span className={`min-w-0 flex-1 truncate ${isDone && !isActive ? "text-[#9aa49b]" : ""}`}>
+                                                <span
+                                                    className={`min-w-0 flex-1 truncate ${
+                                                        lesson.locked ? "italic text-[#aab3ab]" : isDone && !isActive ? "text-[#9aa49b]" : ""
+                                                    }`}
+                                                >
                                                     {lesson.title}
-                                                    {lesson.has_quiz && <span className="ml-1.5 text-xs text-[#8a948b]" title="Has a quiz">📝</span>}
+                                                    {lesson.has_quiz && (
+                                                        <span title="Has a quiz">
+                                                            <Icon name="quiz" className="ml-1.5 inline h-3 w-3 text-[#8a948b]" />
+                                                        </span>
+                                                    )}
                                                 </span>
                                             </button>
                                         </li>
@@ -254,6 +356,23 @@ export default function CoursePlayer() {
                 </div>
             </div>
             )}
+        </div>
+    );
+}
+
+function LockedLessonPanel({ lesson }) {
+    const releaseDate = lesson?.release_at ? new Date(lesson.release_at) : null;
+    return (
+        <div className="grid aspect-video place-items-center rounded-2xl border border-[#e7ece5] bg-[#f5f7f3] p-6 text-center">
+            <div>
+                <Icon name="lock" className="mx-auto h-8 w-8 text-[#8a948b]" />
+                <h3 className="mt-3 font-semibold text-[#344638]">{lesson.title}</h3>
+                <p className="mt-1 text-sm text-[#62706b]">
+                    {releaseDate
+                        ? `This lesson unlocks on ${releaseDate.toLocaleDateString(undefined, { dateStyle: "long" })} at ${releaseDate.toLocaleTimeString(undefined, { timeStyle: "short" })}.`
+                        : "This lesson isn't available yet."}
+                </p>
+            </div>
         </div>
     );
 }
@@ -339,8 +458,9 @@ function LessonQuiz({ lessonId }) {
                             </div>
                         </div>
                         <div>
-                            <p className={`text-sm font-bold ${result.passed ? "text-[#355f40]" : "text-rose-600"}`}>
-                                {result.passed ? "🎉 You passed!" : "Not quite there yet"}
+                            <p className={`flex items-center gap-1.5 text-sm font-bold ${result.passed ? "text-[#355f40]" : "text-rose-600"}`}>
+                                {result.passed && <Icon name="trophy" className="h-4 w-4" />}
+                                {result.passed ? "You passed!" : "Not quite there yet"}
                             </p>
                             <p className="mt-0.5 text-xs text-[#8a948b]">Passing score: {result.passingScore}%</p>
                         </div>
@@ -518,7 +638,15 @@ function LessonDiscussion({ lessonId }) {
 
     return (
         <div className="mt-4 rounded-2xl border border-[#e7ece5] bg-white p-5">
-            <h3 className="font-semibold text-[#344638]">Questions & answers</h3>
+            <div className="flex items-center gap-2.5">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#eaf2e8] text-[#355f40]">
+                    <Icon name="chatBubble" className="h-4 w-4" />
+                </span>
+                <div>
+                    <h3 className="font-semibold text-[#344638]">Questions & Answers</h3>
+                    <p className="text-xs text-[#8a948b]">Ask questions and get help from your instructor.</p>
+                </div>
+            </div>
             {error && <p className="mt-2 text-sm font-medium text-rose-600">{error}</p>}
 
             <form onSubmit={askQuestion} className="mt-3 flex gap-2">
@@ -606,6 +734,282 @@ function LessonDiscussion({ lessonId }) {
     );
 }
 
+function formatFileSize(bytes) {
+    if (!bytes) return "";
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatTimestamp(totalSeconds) {
+    const minutes = Math.floor(totalSeconds / 60);
+    const seconds = totalSeconds % 60;
+    return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+function LessonBookmarks({ lessonId, getCurrentSeconds, seekTo }) {
+    const toast = useToast();
+    const [bookmarks, setBookmarks] = useState(null);
+    const [adding, setAdding] = useState(false);
+
+    const load = useCallback(() => {
+        videoBookmarksApi.listBookmarks(lessonId).then(setBookmarks).catch(() => setBookmarks([]));
+    }, [lessonId]);
+
+    useEffect(() => {
+        load();
+    }, [load]);
+
+    const addBookmark = async () => {
+        setAdding(true);
+        try {
+            const timestampSeconds = getCurrentSeconds();
+            await videoBookmarksApi.createBookmark(lessonId, { timestampSeconds, title: `Bookmark at ${formatTimestamp(timestampSeconds)}` });
+            load();
+        } catch (err) {
+            toast.error(apiErrorMessage(err));
+        } finally {
+            setAdding(false);
+        }
+    };
+
+    const remove = async (id) => {
+        try {
+            await videoBookmarksApi.deleteBookmark(id);
+            load();
+        } catch (err) {
+            toast.error(apiErrorMessage(err));
+        }
+    };
+
+    return (
+        <div className="mt-4 rounded-2xl border border-[#e7ece5] bg-white p-5">
+            <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#eaf2e8] text-[#355f40]">
+                        <Icon name="bookmark" className="h-4 w-4" />
+                    </span>
+                    <div>
+                        <h3 className="font-semibold text-[#344638]">Bookmarks</h3>
+                        <p className="text-xs text-[#8a948b]">Jump back to a moment that mattered.</p>
+                    </div>
+                </div>
+                <Button tone="student" variant="secondary" onClick={addBookmark} disabled={adding} className="px-3 py-1.5 text-xs">
+                    {adding ? "Saving..." : "+ Bookmark this moment"}
+                </Button>
+            </div>
+            {bookmarks && bookmarks.length > 0 && (
+                <ul className="mt-3 space-y-1.5">
+                    {bookmarks.map((bookmark) => (
+                        <li key={bookmark.id} className="flex items-center justify-between gap-2 rounded-xl bg-[#f8faf7] px-3 py-2 text-sm">
+                            <button onClick={() => seekTo(bookmark.timestamp_seconds)} className="flex min-w-0 items-center gap-2 text-left text-[#344638] hover:underline">
+                                <span className="shrink-0 rounded-full bg-[#eaf2e8] px-2 py-0.5 text-xs font-semibold text-[#355f40]">
+                                    {formatTimestamp(bookmark.timestamp_seconds)}
+                                </span>
+                                <span className="truncate">{bookmark.title}</span>
+                            </button>
+                            <button onClick={() => remove(bookmark.id)} className="shrink-0 text-xs text-rose-600 hover:underline">
+                                Delete
+                            </button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
+function LessonNotes({ lessonId }) {
+    const toast = useToast();
+    const [notes, setNotes] = useState(null);
+    const [draft, setDraft] = useState("");
+    const [saving, setSaving] = useState(false);
+    const [editingId, setEditingId] = useState(null);
+    const [editBody, setEditBody] = useState("");
+
+    const load = useCallback(() => {
+        lessonNotesApi.listLessonNotes(lessonId).then(setNotes).catch(() => setNotes([]));
+    }, [lessonId]);
+
+    useEffect(() => {
+        load();
+    }, [load]);
+
+    const add = async () => {
+        if (!draft.trim()) return;
+        setSaving(true);
+        try {
+            await lessonNotesApi.createLessonNote(lessonId, draft.trim());
+            setDraft("");
+            load();
+        } catch (err) {
+            toast.error(apiErrorMessage(err));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const saveEdit = async (id) => {
+        if (!editBody.trim()) return;
+        try {
+            await lessonNotesApi.updateLessonNote(id, editBody.trim());
+            setEditingId(null);
+            load();
+        } catch (err) {
+            toast.error(apiErrorMessage(err));
+        }
+    };
+
+    const remove = async (id) => {
+        try {
+            await lessonNotesApi.deleteLessonNote(id);
+            load();
+        } catch (err) {
+            toast.error(apiErrorMessage(err));
+        }
+    };
+
+    return (
+        <div className="mt-4 rounded-2xl border border-[#e7ece5] bg-white p-5">
+            <div className="flex items-center gap-2.5">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#eaf2e8] text-[#355f40]">
+                    <Icon name="document" className="h-4 w-4" />
+                </span>
+                <div>
+                    <h3 className="font-semibold text-[#344638]">My Notes</h3>
+                    <p className="text-xs text-[#8a948b]">Private to you - only visible here.</p>
+                </div>
+            </div>
+            <div className="mt-3 flex gap-2">
+                <textarea
+                    className="flex-1 rounded-xl border border-[#dbe3da] px-3 py-2 text-sm outline-none focus:border-[#9ab59b]"
+                    rows={2}
+                    placeholder="Write a note for this lesson..."
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value)}
+                    maxLength={4000}
+                />
+                <Button tone="student" onClick={add} disabled={saving || !draft.trim()} className="self-end px-3 py-2 text-xs">
+                    {saving ? "Saving..." : "Save"}
+                </Button>
+            </div>
+            {notes && notes.length > 0 && (
+                <ul className="mt-4 space-y-2">
+                    {notes.map((note) => (
+                        <li key={note.id} className="rounded-xl bg-[#f8faf7] p-3">
+                            {editingId === note.id ? (
+                                <div>
+                                    <textarea
+                                        className="w-full rounded-xl border border-[#dbe3da] px-3 py-2 text-sm outline-none focus:border-[#9ab59b]"
+                                        rows={2}
+                                        value={editBody}
+                                        onChange={(e) => setEditBody(e.target.value)}
+                                        maxLength={4000}
+                                    />
+                                    <div className="mt-2 flex justify-end gap-2 text-xs font-semibold">
+                                        <button onClick={() => setEditingId(null)} className="text-[#8a948b] hover:underline">
+                                            Cancel
+                                        </button>
+                                        <button onClick={() => saveEdit(note.id)} className="text-[#52765b] hover:underline">
+                                            Save
+                                        </button>
+                                    </div>
+                                </div>
+                            ) : (
+                                <>
+                                    <p className="whitespace-pre-wrap text-sm text-[#4a564c]">{note.body}</p>
+                                    <div className="mt-2 flex items-center justify-between">
+                                        <span className="text-xs text-[#8a948b]">{timeAgo(note.updated_at)}</span>
+                                        <div className="flex gap-2 text-xs font-semibold">
+                                            <button
+                                                onClick={() => {
+                                                    setEditingId(note.id);
+                                                    setEditBody(note.body);
+                                                }}
+                                                className="text-[#52765b] hover:underline"
+                                            >
+                                                Edit
+                                            </button>
+                                            <button onClick={() => remove(note.id)} className="text-rose-600 hover:underline">
+                                                Delete
+                                            </button>
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
+function LessonResources({ lessonId }) {
+    const [resources, setResources] = useState(null);
+
+    useEffect(() => {
+        resourcesApi.listLessonResources(lessonId).then(setResources).catch(() => setResources([]));
+    }, [lessonId]);
+
+    if (!resources || resources.length === 0) return null;
+
+    return (
+        <div className="mt-4 rounded-2xl border border-[#e7ece5] bg-white p-5">
+            <h3 className="flex items-center gap-1.5 font-semibold text-[#344638]">
+                <Icon name="paperclip" className="h-4 w-4" />
+                Resources
+            </h3>
+            <ul className="mt-3 space-y-2">
+                {resources.map((resource) => (
+                    <li key={resource.id}>
+                        <a
+                            href={resource.file_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="flex items-center justify-between gap-2 rounded-xl bg-[#f8faf7] px-3 py-2 text-sm font-medium text-[#344638] hover:bg-[#eef1ec]"
+                        >
+                            <span className="min-w-0 truncate">{resource.title}</span>
+                            {resource.file_size ? <span className="shrink-0 text-xs text-[#8a948b]">{formatFileSize(resource.file_size)}</span> : null}
+                        </a>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
+
+function CourseAnnouncementsPanel({ courseId }) {
+    const [announcements, setAnnouncements] = useState(null);
+    const [error, setError] = useState("");
+
+    useEffect(() => {
+        announcementsApi
+            .listAnnouncements(courseId)
+            .then(setAnnouncements)
+            .catch((err) => setError(apiErrorMessage(err)));
+    }, [courseId]);
+
+    if (error) return <p className="text-sm font-medium text-rose-600">{error}</p>;
+    if (!announcements) return <p className="text-sm text-[#8a948b]">Loading...</p>;
+    if (announcements.length === 0) {
+        return <p className="rounded-2xl border border-dashed border-[#dde6dc] bg-white p-6 text-center text-sm text-[#8a948b]">No announcements yet.</p>;
+    }
+
+    return (
+        <div className="max-w-2xl space-y-3">
+            {announcements.map((announcement) => (
+                <div key={announcement.id} className="rounded-2xl border border-[#e7ece5] bg-white p-4">
+                    <div className="flex items-start justify-between gap-2">
+                        <p className="font-semibold text-[#344638]">{announcement.title}</p>
+                        <p className="shrink-0 text-xs text-[#8a948b]">{timeAgo(announcement.created_at)}</p>
+                    </div>
+                    <p className="mt-1.5 text-sm leading-6 text-[#62706b]">{announcement.message}</p>
+                </div>
+            ))}
+        </div>
+    );
+}
+
 function CourseTasksPanel({ courseId }) {
     const [tasks, setTasks] = useState(null);
     const [error, setError] = useState("");
@@ -642,82 +1046,3 @@ function CourseTasksPanel({ courseId }) {
     );
 }
 
-function TaskCard({ task, onSubmitted }) {
-    const [description, setDescription] = useState("");
-    const [attachment, setAttachment] = useState(null);
-    const [submitting, setSubmitting] = useState(false);
-    const [error, setError] = useState("");
-
-    const submission = task.mySubmission;
-    const graded = submission && submission.obtained_marks !== null && submission.obtained_marks !== undefined;
-
-    const submit = async (e) => {
-        e.preventDefault();
-        if (!description.trim()) return;
-        setSubmitting(true);
-        setError("");
-        try {
-            await tasksApi.submitTask(task.id, { description: description.trim(), attachment });
-            onSubmitted();
-        } catch (err) {
-            setError(apiErrorMessage(err));
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    return (
-        <div className="rounded-2xl border border-[#e7ece5] bg-white p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold text-[#344638]">{task.title}</h3>
-                <div className="flex items-center gap-2">
-                    {task.is_peer_reviewed ? (
-                        <span className="rounded-full bg-[#eef1ec] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[#6c7f6e]">Peer reviewed</span>
-                    ) : null}
-                    {submission && (
-                        <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${graded ? "bg-[#eaf2e8] text-[#507456]" : "bg-amber-50 text-amber-700"}`}>
-                            {graded ? `Graded: ${submission.obtained_marks}${task.total_marks ? `/${task.total_marks}` : ""}` : "Submitted"}
-                        </span>
-                    )}
-                </div>
-            </div>
-            {task.description && <p className="mt-2 text-sm leading-6 text-[#62706b]">{task.description}</p>}
-            <div className="mt-2 flex flex-wrap gap-3 text-xs text-[#8a948b]">
-                {task.total_marks && <span>Total marks: {task.total_marks}</span>}
-                {task.due_date && <span>Due: {new Date(task.due_date).toLocaleDateString()}</span>}
-            </div>
-            {task.attachment_url && (
-                <a href={task.attachment_url} target="_blank" rel="noreferrer" className="mt-2 inline-block text-xs font-semibold text-[#52765b] hover:underline">
-                    View task attachment
-                </a>
-            )}
-
-            {submission ? (
-                <div className="mt-4 rounded-xl bg-[#f8faf7] p-3">
-                    <p className="text-xs font-semibold text-[#344638]">Your submission</p>
-                    <p className="mt-1 whitespace-pre-wrap text-sm text-[#60705f]">{submission.description}</p>
-                    {submission.attachment_url && (
-                        <a href={submission.attachment_url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-xs font-medium text-[#52765b] hover:underline">
-                            View your attachment
-                        </a>
-                    )}
-                </div>
-            ) : (
-                <form onSubmit={submit} className="mt-4 space-y-2">
-                    {error && <p className="text-xs font-medium text-rose-600">{error}</p>}
-                    <textarea
-                        className="w-full rounded-xl border border-[#dbe3da] px-3 py-2 text-sm"
-                        rows={3}
-                        placeholder="Write your submission..."
-                        value={description}
-                        onChange={(e) => setDescription(e.target.value)}
-                    />
-                    <input type="file" onChange={(e) => setAttachment(e.target.files?.[0] || null)} className="text-xs" />
-                    <Button tone="student" type="submit" disabled={submitting || !description.trim()} className="px-4 py-1.5 text-xs">
-                        {submitting ? "Submitting..." : "Submit"}
-                    </Button>
-                </form>
-            )}
-        </div>
-    );
-}

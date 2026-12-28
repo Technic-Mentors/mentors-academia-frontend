@@ -33,10 +33,11 @@ export function AuthProvider({ children }) {
         return user;
     }, []);
 
+    // Deliberately does not sign the user in - signing up only creates the
+    // account and sends a verification email; signin() itself blocks until
+    // that email's link has been clicked (see auth.service.js signin).
     const signup = useCallback(async (payload) => {
-        const { user, accessToken } = await authApi.signup(payload);
-        setAccessToken(accessToken);
-        setUser(user);
+        const { user } = await authApi.signup(payload);
         return user;
     }, []);
 

@@ -5,6 +5,7 @@ import { LoadingSpinner } from "../../components/Feedback.jsx";
 import PageHeader from "../../components/PageHeader.jsx";
 import Button from "../../components/Button.jsx";
 import Pill from "../../components/Pill.jsx";
+import Icon from "../../components/Icon.jsx";
 
 const STATUS_TONE = { pending: "warning", approved: "success", rejected: "danger" };
 const STATUS_LABEL = { pending: "Pending review", approved: "Published on the home page", rejected: "Not approved" };
@@ -110,7 +111,7 @@ export default function StudentTestimonials() {
                             </div>
 
                             <div className="mt-6 flex items-center gap-2.5">
-                                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#eaf2e8] text-sm text-[#355f40]">💬</span>
+                                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#eaf2e8] text-[#355f40]"><Icon name="chatBubble" className="h-4 w-4" /></span>
                                 <div>
                                     <h3 className="text-sm font-bold text-[#1f2e22]">Your Feedback</h3>
                                     <p className="text-[11px] text-[#6b7a6d]">Tell us about your experience (at least 10 characters)</p>
@@ -128,7 +129,7 @@ export default function StudentTestimonials() {
                             />
 
                             <Button tone="student" type="submit" disabled={saving || rating === 0} className="mt-5 flex w-full items-center justify-center gap-2">
-                                <span aria-hidden="true">📨</span> {saving ? "Submitting..." : "Submit Feedback"} <span aria-hidden="true">→</span>
+                                {saving ? "Submitting..." : "Submit Feedback"} <span aria-hidden="true">→</span>
                             </Button>
                         </form>
                     </div>

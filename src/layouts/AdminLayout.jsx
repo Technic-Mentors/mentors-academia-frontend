@@ -26,12 +26,16 @@ const ICONS = {
     path: <Icon path={<><circle cx="5.5" cy="6" r="2.3" /><circle cx="12" cy="18" r="2.3" /><circle cx="18.5" cy="6" r="2.3" /><path d="M7.4 7.4 10 15.5" /><path d="M16.6 7.4 14 15.5" /></>} />,
     store: <Icon path={<><path d="M3 9.5 4.3 4h15.4L21 9.5" /><path d="M4 9.5h16V20H4Z" /><path d="M9 20v-5h6v5" /></>} />,
     logout: <Icon path={<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>} />,
-    chevron: <Icon className="h-3.5 w-3.5" path={<path d="m6 9 6 6 6-6" />} />
+    analytics: <Icon path={<><path d="M4 19V9" /><path d="M11 19V4" /><path d="M18 19v-7" /></>} />,
+    chevron: <Icon className="h-3.5 w-3.5" path={<path d="m6 9 6 6 6-6" />} />,
+    chevronRight: <Icon className="h-4 w-4" path={<path d="m9 6 6 6-6 6" />} />
 };
 
 const NAV_GROUPS = [
     {
-        items: [{ to: "/admin", label: "Overview", icon: "overview", end: true }]
+        items: [
+            { to: "/admin", label: "Overview", icon: "overview", end: true }
+        ]
     },
     {
         label: "Catalogue",
@@ -39,7 +43,10 @@ const NAV_GROUPS = [
             { to: "/admin/categories", label: "Categories", icon: "tag" },
             { to: "/admin/course-review", label: "Course review", icon: "review" },
             { to: "/admin/learning-paths", label: "Learning paths", icon: "path" },
-            { to: "/admin/certificates", label: "Certificates", icon: "certificate" }
+            { to: "/admin/practice-quizzes", label: "Assessments", icon: "review" },
+            { to: "/admin/certificates", label: "Certificates", icon: "certificate" },
+            { to: "/admin/missions", label: "Missions", icon: "certificate" },
+            { to: "/admin/reviews", label: "Reviews", icon: "quote" }
         ]
     },
     {
@@ -47,9 +54,22 @@ const NAV_GROUPS = [
         items: [
             { to: "/admin/instructor-applications", label: "Instructor applications", icon: "instructor" },
             { to: "/admin/payments", label: "Payments", icon: "payment" },
+            { to: "/admin/refunds", label: "Refunds", icon: "payment" },
             { to: "/admin/testimonials", label: "Testimonials", icon: "quote" },
             { to: "/admin/contact-messages", label: "Contact messages", icon: "mail" },
+            { to: "/admin/messages", label: "Messages", icon: "mail" },
+            { to: "/admin/discussions", label: "Discussions", icon: "quote" },
             { to: "/admin/users", label: "Users", icon: "users" }
+        ]
+    },
+    {
+        label: "Reports",
+        items: [
+            { to: "/admin/reports/enrollments", label: "Enrollments", icon: "analytics" },
+            { to: "/admin/reports/revenue", label: "Revenue", icon: "payment" },
+            { to: "/admin/reports/course-performance", label: "Course performance", icon: "review" },
+            { to: "/admin/reports/students", label: "Students", icon: "users" },
+            { to: "/admin/reports/instructors", label: "Instructors", icon: "instructor" }
         ]
     }
 ];
@@ -66,8 +86,13 @@ function NavItem({ item, onClick }) {
                 }`
             }
         >
-            <span className="shrink-0">{ICONS[item.icon]}</span>
-            <span className="truncate">{item.label}</span>
+            {({ isActive }) => (
+                <>
+                    <span className="shrink-0">{ICONS[item.icon]}</span>
+                    <span className="truncate">{item.label}</span>
+                    {isActive && <span className="ml-auto shrink-0">{ICONS.chevronRight}</span>}
+                </>
+            )}
         </NavLink>
     );
 }
@@ -88,7 +113,7 @@ export default function AdminLayout() {
                     ×
                 </button>
             </div>
-            <nav className="flex-1 space-y-5 px-3 py-5">
+            <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-5">
                 {NAV_GROUPS.map((group, index) => (
                     <div key={group.label || `ungrouped-${index}`}>
                         {group.label && (
@@ -117,6 +142,9 @@ export default function AdminLayout() {
                     <span className="shrink-0">{ICONS.logout}</span>
                     Log out
                 </button>
+                <div className="relative mt-2 overflow-hidden rounded-2xl bg-[#eef2fb] px-3 pb-2 pt-4 text-center">
+                    <img src="/assets/illustrations/books-cap.png" alt="" className="relative mx-auto h-16 w-auto object-contain" />
+                </div>
                 <DeveloperCredit className="mt-3 justify-center text-[10px] text-[#8a968b]" />
             </div>
         </>

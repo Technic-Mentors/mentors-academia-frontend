@@ -3,6 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import * as coursesApi from "../../api/courses.js";
 import * as quizzesApi from "../../api/quizzes.js";
 import * as discussionsApi from "../../api/discussions.js";
+import * as resourcesApi from "../../api/resources.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
 import { isYoutubeUrl } from "../../utils/youtube.js";
@@ -11,6 +12,7 @@ import Modal from "../../components/Modal.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import FormField, { inputClass } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
+import Icon from "../../components/Icon.jsx";
 
 export default function CourseCurriculum() {
     const toast = useToast();
@@ -19,6 +21,7 @@ export default function CourseCurriculum() {
     const [lessonModal, setLessonModal] = useState(null); // { mode: "add", moduleId } | { mode: "edit", lesson }
     const [quizModal, setQuizModal] = useState(null); // { lesson }
     const [discussionModal, setDiscussionModal] = useState(null); // { lesson }
+    const [resourcesModal, setResourcesModal] = useState(null); // { lesson }
     const [deleteModuleTarget, setDeleteModuleTarget] = useState(null);
     const [deleteLessonTarget, setDeleteLessonTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
@@ -69,6 +72,7 @@ export default function CourseCurriculum() {
                         onDeleteLesson={(lesson) => setDeleteLessonTarget(lesson)}
                         onManageQuiz={(lesson) => setQuizModal({ lesson })}
                         onManageDiscussion={(lesson) => setDiscussionModal({ lesson })}
+                        onManageResources={(lesson) => setResourcesModal({ lesson })}
                         onTogglePublish={async (lesson) => {
                             await coursesApi.toggleLessonPublish(lesson.id);
                             reload();
@@ -112,6 +116,8 @@ export default function CourseCurriculum() {
 
             <DiscussionModal target={discussionModal} onClose={() => setDiscussionModal(null)} />
 
+            <ResourcesModal target={resourcesModal} onClose={() => setResourcesModal(null)} onChanged={reload} />
+
             <ConfirmDialog
                 open={Boolean(deleteModuleTarget)}
                 onClose={() => setDeleteModuleTarget(null)}
@@ -135,11 +141,16 @@ export default function CourseCurriculum() {
     );
 }
 
-function ModuleCard({ module, onEditModule, onDeleteModule, onAddLesson, onEditLesson, onDeleteLesson, onTogglePublish, onManageQuiz, onManageDiscussion }) {
+function ModuleCard({ module, onEditModule, onDeleteModule, onAddLesson, onEditLesson, onDeleteLesson, onTogglePublish, onManageQuiz, onManageDiscussion, onManageResources }) {
     return (
         <div className="rounded-2xl border border-[#e7ece5] bg-white p-4 sm:p-5">
             <div className="flex items-center justify-between gap-2">
-                <h4 className="font-semibold text-[#344638]">{module.title}</h4>
+                <div className="flex items-center gap-2">
+                    <h4 className="font-semibold text-[#344638]">{module.title}</h4>
+                    <span className="rounded-full bg-[#f0f3ef] px-2 py-0.5 text-[11px] font-semibold text-[#6c7f6e]">
+                        {module.lessons.length} {module.lessons.length === 1 ? "lesson" : "lessons"}
+                    </span>
+                </div>
                 <ActionMenu>
                     <ActionMenuItem onClick={onEditModule}>Edit</ActionMenuItem>
                     <ActionMenuItem onClick={onAddLesson}>+ Lesson</ActionMenuItem>
@@ -163,11 +174,18 @@ function ModuleCard({ module, onEditModule, onDeleteModule, onAddLesson, onEditL
                             {lesson.has_quiz && (
                                 <span className="ml-2 rounded-full bg-[#eef1ec] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#6c7f6e]">Quiz</span>
                             )}
+                            {lesson.has_resources && (
+                                <span className="ml-2 inline-flex items-center gap-1 rounded-full bg-[#eef1ec] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#6c7f6e]">
+                                    <Icon name="paperclip" className="h-2.5 w-2.5" />
+                                    Resources
+                                </span>
+                            )}
                         </span>
                         <ActionMenu>
                             <ActionMenuItem onClick={() => onEditLesson(lesson)}>Edit</ActionMenuItem>
                             <ActionMenuItem onClick={() => onManageQuiz(lesson)}>{lesson.has_quiz ? "Edit quiz" : "+ Quiz"}</ActionMenuItem>
                             <ActionMenuItem onClick={() => onManageDiscussion(lesson)}>Q&A</ActionMenuItem>
+                            <ActionMenuItem onClick={() => onManageResources(lesson)}>Resources</ActionMenuItem>
                             <ActionMenuItem onClick={() => onTogglePublish(lesson)}>{lesson.status === "published" ? "Unpublish" : "Publish"}</ActionMenuItem>
                             <ActionMenuItem danger onClick={() => onDeleteLesson(lesson)}>
                                 Delete
@@ -183,6 +201,7 @@ function ModuleCard({ module, onEditModule, onDeleteModule, onAddLesson, onEditL
 
 function ModuleFormModal({ target, courseId, onClose, onSaved }) {
     const [title, setTitle] = useState("");
+    const [position, setPosition] = useState("");
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
 
@@ -192,6 +211,7 @@ function ModuleFormModal({ target, courseId, onClose, onSaved }) {
     useEffect(() => {
         if (target) {
             setTitle(isEdit ? target.module.title : "");
+            setPosition(isEdit && target.module.position != null ? String(target.module.position) : "");
             setError("");
         }
     }, [target, isEdit]);
@@ -201,8 +221,9 @@ function ModuleFormModal({ target, courseId, onClose, onSaved }) {
         setSaving(true);
         setError("");
         try {
-            if (isEdit) await coursesApi.updateModule(target.module.id, { title: title.trim() });
-            else await coursesApi.createModule(courseId, { title: title.trim() });
+            const payload = { title: title.trim(), position: position === "" ? undefined : Number(position) };
+            if (isEdit) await coursesApi.updateModule(target.module.id, payload);
+            else await coursesApi.createModule(courseId, payload);
             onSaved();
         } catch (err) {
             setError(apiErrorMessage(err));
@@ -216,7 +237,17 @@ function ModuleFormModal({ target, courseId, onClose, onSaved }) {
             <form onSubmit={submit}>
                 {error && <p className="mb-3 text-sm font-medium text-rose-600">{error}</p>}
                 <FormField label="Module title">
-                    <input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} required autoFocus />
+                    <input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} required autoFocus placeholder="Enter module title" />
+                </FormField>
+                <FormField label="Position (optional)">
+                    <input
+                        type="number"
+                        min="0"
+                        className={inputClass}
+                        value={position}
+                        onChange={(e) => setPosition(e.target.value)}
+                        placeholder="e.g. 1"
+                    />
                 </FormField>
                 <div className="flex justify-end gap-2">
                     <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
@@ -231,11 +262,23 @@ function ModuleFormModal({ target, courseId, onClose, onSaved }) {
     );
 }
 
+// Formats an ISO datetime as the local "YYYY-MM-DDTHH:mm" a <input type="datetime-local">
+// needs, so editing a lesson shows its existing release date/time in the viewer's
+// own timezone rather than UTC.
+function toDatetimeLocalValue(isoString) {
+    if (!isoString) return "";
+    const d = new Date(isoString);
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function LessonFormModal({ target, onClose, onSaved }) {
     const [fields, setFields] = useState({ title: "", description: "" });
     const [videoUrl, setVideoUrl] = useState("");
     const [video, setVideo] = useState(null);
+    const [durationMinutes, setDurationMinutes] = useState("");
     const [isPreview, setIsPreview] = useState(false);
+    const [releaseAt, setReleaseAt] = useState("");
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
 
@@ -251,7 +294,9 @@ function LessonFormModal({ target, onClose, onSaved }) {
             );
             setVideoUrl(isEdit && isYoutubeUrl(target.lesson.video_url) ? target.lesson.video_url : "");
             setVideo(null);
+            setDurationMinutes(isEdit && target.lesson.duration_seconds ? String(Math.round(target.lesson.duration_seconds / 60)) : "");
             setIsPreview(isEdit ? Boolean(target.lesson.is_preview) : false);
+            setReleaseAt(isEdit ? toDatetimeLocalValue(target.lesson.release_at) : "");
             setError("");
         }
     }, [target, isEdit]);
@@ -261,7 +306,14 @@ function LessonFormModal({ target, onClose, onSaved }) {
         setSaving(true);
         setError("");
         try {
-            const payload = { ...fields, video, videoUrl: videoUrl.trim() || undefined, isPreview };
+            const payload = {
+                ...fields,
+                video,
+                videoUrl: videoUrl.trim() || undefined,
+                durationSeconds: durationMinutes === "" ? undefined : Math.round(Number(durationMinutes) * 60),
+                isPreview,
+                releaseAt: releaseAt ? new Date(releaseAt).toISOString() : isEdit ? "" : undefined
+            };
             if (isEdit) {
                 await coursesApi.updateLesson(target.lesson.id, payload);
             } else {
@@ -310,6 +362,16 @@ function LessonFormModal({ target, onClose, onSaved }) {
                         <span className="mt-1.5 block text-[11px] text-[#929c93]">A video is already set - add a link or choose a file only to replace it.</span>
                     )}
                 </FormField>
+                <FormField label="Duration (mins, optional)">
+                    <input
+                        type="number"
+                        min="0"
+                        className={inputClass}
+                        value={durationMinutes}
+                        onChange={(e) => setDurationMinutes(e.target.value)}
+                        placeholder="e.g. 15"
+                    />
+                </FormField>
                 <label className="mb-5 flex items-start gap-2.5 text-sm text-[#4a564c]">
                     <input type="checkbox" className="mt-0.5" checked={isPreview} onChange={(e) => setIsPreview(e.target.checked)} />
                     <span>
@@ -317,6 +379,24 @@ function LessonFormModal({ target, onClose, onSaved }) {
                         <span className="block text-xs text-[#929c93]">Anyone can watch this lesson's video on the public course page, without enrolling.</span>
                     </span>
                 </label>
+                <FormField label="Release date (optional)">
+                    <input
+                        type="datetime-local"
+                        className={inputClass}
+                        value={releaseAt}
+                        onChange={(e) => setReleaseAt(e.target.value)}
+                    />
+                    <span className="mt-1.5 block text-[11px] text-[#929c93]">
+                        {releaseAt
+                            ? "Students can't access this lesson until this date/time."
+                            : "Leave blank to make it available as soon as it's published."}
+                    </span>
+                    {releaseAt && (
+                        <button type="button" className="mt-1.5 text-[11px] font-semibold text-[#52765b] hover:underline" onClick={() => setReleaseAt("")}>
+                            Clear release date
+                        </button>
+                    )}
+                </FormField>
                 <div className="flex justify-end gap-2">
                     <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
                         Cancel
@@ -671,6 +751,112 @@ function DiscussionModal({ target, onClose }) {
                     ))}
                 </ul>
             )}
+        </Modal>
+    );
+}
+
+function formatFileSize(bytes) {
+    if (!bytes) return "";
+    if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function ResourcesModal({ target, onClose, onChanged }) {
+    const toast = useToast();
+    const open = Boolean(target);
+    const [resources, setResources] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [title, setTitle] = useState("");
+    const [file, setFile] = useState(null);
+    const [uploading, setUploading] = useState(false);
+    const [error, setError] = useState("");
+
+    const load = useCallback(() => {
+        if (!target) return;
+        setLoading(true);
+        setError("");
+        resourcesApi
+            .listLessonResources(target.lesson.id)
+            .then(setResources)
+            .catch((err) => setError(apiErrorMessage(err)))
+            .finally(() => setLoading(false));
+    }, [target]);
+
+    useEffect(() => {
+        if (target) {
+            setTitle("");
+            setFile(null);
+            load();
+        }
+    }, [target, load]);
+
+    const upload = async (e) => {
+        e.preventDefault();
+        if (!file) return;
+        setUploading(true);
+        setError("");
+        try {
+            await resourcesApi.createLessonResource(target.lesson.id, { file, title: title.trim() });
+            setTitle("");
+            setFile(null);
+            load();
+            onChanged();
+        } catch (err) {
+            setError(apiErrorMessage(err));
+        } finally {
+            setUploading(false);
+        }
+    };
+
+    const remove = async (id) => {
+        try {
+            await resourcesApi.deleteLessonResource(id);
+            load();
+            onChanged();
+        } catch (err) {
+            toast.error(apiErrorMessage(err));
+        }
+    };
+
+    return (
+        <Modal open={open} onClose={onClose} title={target ? `Resources for "${target.lesson.title}"` : "Resources"} maxWidth="max-w-lg">
+            {error && <p className="mb-3 text-sm font-medium text-rose-600">{error}</p>}
+            {loading ? (
+                <p className="text-sm text-[#8a948b]">Loading...</p>
+            ) : resources.length === 0 ? (
+                <p className="mb-4 text-sm text-[#8a948b]">No resources attached to this lesson yet.</p>
+            ) : (
+                <ul className="mb-4 space-y-2">
+                    {resources.map((resource) => (
+                        <li key={resource.id} className="flex items-center justify-between gap-2 rounded-xl bg-[#f8faf7] p-3">
+                            <a href={resource.file_url} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-1.5 truncate text-sm font-medium text-[#344638] hover:underline">
+                                <Icon name="paperclip" className="h-3.5 w-3.5 shrink-0" />
+                                {resource.title}
+                            </a>
+                            <div className="flex shrink-0 items-center gap-2">
+                                {resource.file_size ? <span className="text-xs text-[#8a948b]">{formatFileSize(resource.file_size)}</span> : null}
+                                <button onClick={() => remove(resource.id)} className="text-xs text-rose-600 hover:underline">
+                                    Delete
+                                </button>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )}
+
+            <form onSubmit={upload} className="border-t border-[#f0f2ef] pt-4">
+                <FormField label="Title (optional)">
+                    <input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Lecture slides" />
+                </FormField>
+                <FormField label="File">
+                    <input type="file" accept=".pdf,.doc,.docx,.zip" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+                </FormField>
+                <div className="flex justify-end">
+                    <Button type="submit" disabled={!file || uploading}>
+                        {uploading ? "Uploading..." : "Add resource"}
+                    </Button>
+                </div>
+            </form>
         </Modal>
     );
 }

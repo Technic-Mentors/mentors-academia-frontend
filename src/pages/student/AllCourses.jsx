@@ -13,7 +13,8 @@ const STATUS_LABEL = {
     approved: "In progress",
     completed: "Completed",
     rejected: "Rejected",
-    cancelled: "Cancelled"
+    cancelled: "Cancelled",
+    waitlisted: "Waitlisted"
 };
 
 /**
@@ -59,6 +60,7 @@ export default function AllCourses() {
                                 <option value="completed">Completed</option>
                                 <option value="rejected">Rejected</option>
                                 <option value="cancelled">Cancelled</option>
+                                <option value="waitlisted">Waitlisted</option>
                             </select>
                             <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
                         </>

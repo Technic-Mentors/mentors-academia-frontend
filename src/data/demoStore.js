@@ -9,7 +9,7 @@
  * a full page reload. The active session (which role is "signed in") is kept
  * in sessionStorage so a demo session survives a refresh within the same tab.
  */
-import { DEMO_COURSES, DEMO_CATEGORIES, DEMO_PLATFORM_STATS, DEMO_TESTIMONIALS, DEMO_INSTRUCTORS } from "./demoContent.js";
+import { DEMO_COURSES, DEMO_CATEGORIES, DEMO_PLATFORM_STATS, DEMO_TESTIMONIALS, DEMO_INSTRUCTORS, demoReviewsForCourse } from "./demoContent.js";
 import { paginate } from "../api/offline.js";
 
 const SESSION_KEY = "ma_demo_role";
@@ -55,6 +55,17 @@ const store = {
     quizzes: {}, // lessonId -> quiz
     quizAttempts: {}, // lessonId -> [attempt]
     questions: {}, // lessonId -> [question with nested answers]
+    lessonNotes: {}, // lessonId -> [note]
+    videoBookmarks: {}, // lessonId -> [bookmark]
+    reviews: {}, // courseId -> [review], lazily seeded from demoReviewsForCourse
+    practiceQuizzes: [], // [{...quiz, questions: [...]}]
+    practiceQuizAttempts: {}, // quizId -> [attempt]
+    portfolioItems: [], // [{id, student_id, submission_id, note, is_public, created_at}]
+    conversations: [], // [{id, instructor_id, student_id, course_id, created_at}]
+    messages: {}, // conversationId -> [message]
+    rubrics: {}, // taskId -> [criterion]
+    criterionScores: {}, // "taskId:studentId" -> [score]
+    refundRequests: [],
     learningPaths: [
         {
             id: 7001,
@@ -72,6 +83,8 @@ const store = {
     specializationCertificates: [],
     streaks: {}, // studentId -> { current_streak, longest_streak, last_activity_date }
     badges: {}, // studentId -> [{ badge_key, earned_at }]
+    missionCompletions: {}, // studentId -> { "missionKey:periodKey": true }
+    points: {}, // studentId -> cumulative points
     wishlists: [], // [{ id, student_id, course_id, created_at }]
     peerReviews: [] // [{ id, task_id, submission_id, reviewer_student_id, score, feedback, assigned_at, submitted_at }]
 };
@@ -398,6 +411,20 @@ function buildUserRoster() {
     return [...roster.values()].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 }
 
+export function demoChangeUserRole(id, role) {
+    const user = Object.values(store.users).find((u) => u.id === Number(id));
+    if (!user) throw demoError("User not found");
+    user.role = role;
+    return clone(user);
+}
+
+export function demoDeleteUserAccount(id) {
+    for (const key of Object.keys(store.users)) {
+        if (store.users[key]?.id === Number(id)) delete store.users[key];
+    }
+    return { success: true };
+}
+
 export function demoListUsers(params) {
     let items = buildUserRoster();
     if (params?.search) {
@@ -472,6 +499,10 @@ export function demoGetAllCourses() {
     return clone(store.courses);
 }
 
+function courseStudentCount(courseId) {
+    return store.enrollments.filter((e) => e.course_id === courseId && ["approved", "completed"].includes(e.status)).length;
+}
+
 export function demoListMyCourses(params) {
     const user = requireActiveUser();
     let items = store.courses.filter((c) => c.instructor_id === user.id);
@@ -480,7 +511,39 @@ export function demoListMyCourses(params) {
         const term = params.search.toLowerCase();
         items = items.filter((c) => c.title.toLowerCase().includes(term));
     }
+    items = items.map((c) => ({ ...c, student_count: courseStudentCount(c.id) }));
     return paginate(items, params);
+}
+
+export function demoGetInstructorEarnings() {
+    const user = requireActiveUser();
+    const mine = store.courses.filter((c) => c.instructor_id === user.id);
+    const courses = mine
+        .map((c) => {
+            const paidEnrollments = store.enrollments.filter(
+                (e) => e.course_id === c.id && e.payment_status === "approved" && ["approved", "completed"].includes(e.status)
+            ).length;
+            return { course_id: c.id, title: c.title, paid_enrollments: paidEnrollments, revenue: paidEnrollments * Number(c.price || 0) };
+        })
+        .filter((c) => c.paid_enrollments > 0)
+        .sort((a, b) => b.revenue - a.revenue);
+    const totals = courses.reduce(
+        (acc, c) => ({ revenue: acc.revenue + c.revenue, paidEnrollments: acc.paidEnrollments + c.paid_enrollments }),
+        { revenue: 0, paidEnrollments: 0 }
+    );
+    return { courses, totals };
+}
+
+export function demoGetInstructorCourseStats() {
+    const user = requireActiveUser();
+    const mine = store.courses.filter((c) => c.instructor_id === user.id);
+    return {
+        total: mine.length,
+        published: mine.filter((c) => c.status === "published").length,
+        pendingReview: mine.filter((c) => c.status === "pending_review").length,
+        draft: mine.filter((c) => c.status === "draft").length,
+        totalStudents: mine.reduce((sum, c) => sum + courseStudentCount(c.id), 0)
+    };
 }
 
 export function demoListCoursesForAdmin(params) {
@@ -499,6 +562,7 @@ export function demoGetCourseBySlug(slug) {
 
     const withQuizFlags = {
         ...course,
+        student_count: courseStudentCount(course.id),
         curriculum: course.curriculum.map((module) => ({
             ...module,
             lessons: module.lessons.map((lesson) => ({ ...lesson, has_quiz: Boolean(store.quizzes[lesson.id]) }))
@@ -595,17 +659,18 @@ function findCourseByLessonId(lessonId) {
     return course;
 }
 
-export function demoCreateModule(courseId, { title }) {
+export function demoCreateModule(courseId, { title, position }) {
     const course = findCourseById(courseId);
-    const module = { id: genId(), title, lessons: [] };
+    const module = { id: genId(), title, position: position ?? 0, lessons: [] };
     course.curriculum.push(module);
     return clone(module);
 }
 
-export function demoUpdateModule(id, { title }) {
+export function demoUpdateModule(id, { title, position }) {
     const course = findCourseByModuleId(id);
     const module = course.curriculum.find((m) => m.id === Number(id));
-    module.title = title;
+    if (title !== undefined) module.title = title;
+    if (position !== undefined) module.position = position;
     return clone(module);
 }
 
@@ -615,21 +680,34 @@ export function demoDeleteModule(id) {
     return { success: true };
 }
 
-export function demoCreateLesson(moduleId, { title, description, videoUrl, isPreview }) {
+export function demoCreateLesson(moduleId, { title, description, videoUrl, isPreview, position, durationSeconds, releaseAt }) {
     const course = findCourseByModuleId(moduleId);
     const module = course.curriculum.find((m) => m.id === Number(moduleId));
-    const lesson = { id: genId(), title, description: description || "", status: "draft", video_url: videoUrl || null, is_preview: Boolean(isPreview) };
+    const lesson = {
+        id: genId(),
+        title,
+        description: description || "",
+        status: "draft",
+        video_url: videoUrl || null,
+        is_preview: Boolean(isPreview),
+        position: position ?? 0,
+        duration_seconds: durationSeconds ?? null,
+        release_at: releaseAt || null
+    };
     module.lessons.push(lesson);
     return clone(lesson);
 }
 
-export function demoUpdateLesson(id, { title, description, videoUrl, isPreview }) {
+export function demoUpdateLesson(id, { title, description, videoUrl, isPreview, position, durationSeconds, releaseAt }) {
     const course = findCourseByLessonId(id);
     const lesson = course.curriculum.flatMap((m) => m.lessons).find((l) => l.id === Number(id));
     if (title !== undefined) lesson.title = title;
     if (description !== undefined) lesson.description = description;
     if (videoUrl !== undefined) lesson.video_url = videoUrl || null;
     if (isPreview !== undefined) lesson.is_preview = Boolean(isPreview);
+    if (position !== undefined) lesson.position = position;
+    if (durationSeconds !== undefined) lesson.duration_seconds = durationSeconds;
+    if (releaseAt !== undefined) lesson.release_at = releaseAt || null;
     return clone(lesson);
 }
 
@@ -646,6 +724,550 @@ export function demoToggleLessonPublish(id) {
     const lesson = course.curriculum.flatMap((m) => m.lessons).find((l) => l.id === Number(id));
     lesson.status = lesson.status === "published" ? "draft" : "published";
     return clone(lesson);
+}
+
+// --- lesson resources -----------------------------------------------------
+
+function findLessonInDemoCourses(lessonId) {
+    const course = findCourseByLessonId(lessonId);
+    const lesson = course.curriculum.flatMap((m) => m.lessons).find((l) => l.id === Number(lessonId));
+    if (!lesson.resources) lesson.resources = [];
+    return lesson;
+}
+
+export function demoListLessonResources(lessonId) {
+    return clone(findLessonInDemoCourses(lessonId).resources);
+}
+
+export function demoCreateLessonResource(lessonId, { title }) {
+    const lesson = findLessonInDemoCourses(lessonId);
+    const resource = { id: genId(), lesson_id: Number(lessonId), title: title || "Resource", file_url: "#", file_size: null, created_at: new Date().toISOString() };
+    lesson.resources.push(resource);
+    lesson.has_resources = true;
+    return clone(resource);
+}
+
+export function demoDeleteLessonResource(id) {
+    for (const course of store.courses) {
+        for (const module of course.curriculum || []) {
+            for (const lesson of module.lessons) {
+                if (lesson.resources) lesson.resources = lesson.resources.filter((r) => r.id !== Number(id));
+            }
+        }
+    }
+    return { success: true };
+}
+
+// --- instructor <-> student messaging ----------------------------------------
+
+function findConversationById(id) {
+    return store.conversations.find((c) => c.id === Number(id));
+}
+
+export function demoListMyConversations() {
+    const user = requireActiveUser();
+    const column = user.role === "instructor" ? "instructor_id" : "student_id";
+    return clone(
+        store.conversations
+            .filter((c) => c[column] === user.id)
+            .map((c) => {
+                const otherId = user.role === "instructor" ? c.student_id : c.instructor_id;
+                const other = store.users.find((u) => u.id === otherId);
+                const course = findCourseById(c.course_id);
+                const msgs = store.messages[c.id] || [];
+                const last = msgs[msgs.length - 1];
+                return {
+                    ...c,
+                    other_name: other?.name,
+                    other_email: other?.email,
+                    course_title: course?.title,
+                    last_message: last?.body || null,
+                    last_message_at: last?.created_at || null,
+                    unread_count: msgs.filter((m) => m.sender_id !== user.id && !m.read_at).length
+                };
+            })
+            .sort((a, b) => new Date(b.last_message_at || 0) - new Date(a.last_message_at || 0))
+    );
+}
+
+export function demoStartConversation(courseId, studentId) {
+    const user = requireActiveUser();
+    const course = findCourseById(courseId);
+    const existing = store.conversations.find((c) => c.instructor_id === user.id && c.student_id === Number(studentId) && c.course_id === Number(courseId));
+    if (existing) return clone(existing);
+    const conversation = { id: genId(), instructor_id: user.id, student_id: Number(studentId), course_id: course.id, created_at: nowIso() };
+    store.conversations.push(conversation);
+    return clone(conversation);
+}
+
+export function demoListMessages(conversationId) {
+    const user = requireActiveUser();
+    const conversation = findConversationById(conversationId);
+    if (!conversation) throw demoError("Conversation not found");
+    const messages = store.messages[conversation.id] || [];
+    messages.forEach((m) => {
+        if (m.sender_id !== user.id && !m.read_at) m.read_at = nowIso();
+    });
+    return clone({ conversation, messages });
+}
+
+export function demoSendMessage(conversationId, body) {
+    const user = requireActiveUser();
+    const conversation = findConversationById(conversationId);
+    if (!conversation) throw demoError("Conversation not found");
+    const message = { id: genId(), conversation_id: conversation.id, sender_id: user.id, body, read_at: null, created_at: nowIso() };
+    (store.messages[conversation.id] = store.messages[conversation.id] || []).push(message);
+    return clone(message);
+}
+
+// --- instructor analytics (per-course, instructor-scoped) -------------------
+
+export function demoGetStudentPerformance(courseId) {
+    const course = findCourseById(courseId);
+    const enrolledStudents = store.enrollments.filter((e) => e.course_id === Number(courseId) && ["approved", "completed"].includes(e.status));
+    const allLessons = (course?.curriculum || []).flatMap((m) => m.lessons);
+    const totalLessons = allLessons.filter((l) => l.status === undefined || l.status === "published").length;
+
+    const students = enrolledStudents.map((e) => {
+        const progress = store.lessonProgress[e.id] || {};
+        const lessonsCompleted = Object.values(progress).filter((s) => s === "completed").length;
+
+        const quizScores = [];
+        for (const lessonId of Object.keys(store.quizAttempts)) {
+            if (!allLessons.some((l) => l.id === Number(lessonId))) continue;
+            const best = (store.quizAttempts[lessonId] || []).filter((a) => a.student_id === e.student_id);
+            if (best.length) quizScores.push(Math.max(...best.map((a) => a.score)));
+        }
+        const avgQuizScore = quizScores.length ? quizScores.reduce((a, b) => a + b, 0) / quizScores.length : null;
+
+        const taskScores = [];
+        for (const taskId of Object.keys(store.submissions)) {
+            const sub = (store.submissions[taskId] || []).find((s) => s.student_id === e.student_id);
+            if (sub && sub.obtained_marks != null) {
+                const task = findTaskById(taskId);
+                if (task?.course_id === Number(courseId) && task.total_marks) taskScores.push((sub.obtained_marks / task.total_marks) * 100);
+            }
+        }
+        const avgTaskScore = taskScores.length ? taskScores.reduce((a, b) => a + b, 0) / taskScores.length : null;
+
+        const scores = [avgQuizScore, avgTaskScore].filter((s) => s !== null);
+        const overallAvg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : null;
+
+        return {
+            student_id: e.student_id,
+            student_name: e.student_name,
+            student_email: e.student_email,
+            lessons_completed: lessonsCompleted,
+            total_lessons: totalLessons,
+            avg_quiz_score: avgQuizScore,
+            quizzes_taken: quizScores.length,
+            avg_task_score: avgTaskScore,
+            tasks_submitted: taskScores.length,
+            overall_avg: overallAvg,
+            struggling: overallAvg !== null && overallAvg < 60
+        };
+    });
+
+    return { students: clone(students), topics: [] };
+}
+
+export function demoGetCourseEngagement(courseId) {
+    const course = findCourseById(courseId);
+    const enrolledStudents = store.enrollments.filter((e) => e.course_id === Number(courseId) && ["approved", "completed"].includes(e.status));
+    const total = enrolledStudents.length;
+    const avgMinutes = total ? Math.round(enrolledStudents.reduce((sum, e) => sum + (e.time_spent_minutes || 0), 0) / total) : 0;
+
+    const lessons = (course?.curriculum || []).flatMap((m) =>
+        m.lessons
+            .filter((l) => l.status === undefined || l.status === "published")
+            .map((l) => {
+                const completedCount = enrolledStudents.filter((e) => (store.lessonProgress[e.id] || {})[l.id] === "completed").length;
+                return {
+                    lesson_id: l.id,
+                    title: l.title,
+                    module_title: m.title,
+                    completed_count: completedCount,
+                    completion_rate: total > 0 ? Math.round((completedCount / total) * 100) : 0
+                };
+            })
+    );
+
+    return clone({ lessons, summary: { enrolledCount: total, avgMinutes }, enrollmentTrend: [] });
+}
+
+// --- calendar / deadlines ----------------------------------------------------
+
+export function demoGetMyDeadlines() {
+    const user = requireActiveUser();
+    const activeCourseIds = store.enrollments
+        .filter((e) => e.student_id === user.id && ["approved", "completed"].includes(e.status))
+        .map((e) => e.course_id);
+
+    const now = Date.now();
+    const deadlines = [];
+    for (const courseId of activeCourseIds) {
+        const course = findCourseById(courseId);
+        for (const task of store.tasks[courseId] || []) {
+            if (!task.due_date) continue;
+            const submitted = (store.submissions[task.id] || []).some((s) => s.student_id === user.id);
+            deadlines.push({
+                task_id: task.id,
+                title: task.title,
+                due_date: task.due_date,
+                course_id: courseId,
+                course_title: course?.title,
+                submitted,
+                overdue: !submitted && new Date(task.due_date).getTime() < now
+            });
+        }
+    }
+    return deadlines.sort((a, b) => new Date(a.due_date) - new Date(b.due_date));
+}
+
+// --- practice quizzes (skill assessments + practice tests) -----------------
+
+export function demoListPracticeQuizzes(params = {}) {
+    const kind = params.kind || "skill_assessment";
+    return clone(
+        store.practiceQuizzes
+            .filter((q) => q.kind === kind)
+            .filter((q) => !params.categoryId || q.category_id === Number(params.categoryId))
+            .filter((q) => !params.courseId || q.course_id === Number(params.courseId))
+            .map((q) => ({ ...q, question_count: q.questions.length, questions: undefined }))
+    );
+}
+
+export function demoGetPracticeQuiz(id) {
+    const quiz = store.practiceQuizzes.find((q) => q.id === Number(id));
+    if (!quiz) throw demoError("Practice quiz not found");
+    const user = getActiveUser();
+    const sanitized = {
+        ...quiz,
+        questions: quiz.questions.map((q) => ({ ...q, options: q.options.map(({ is_correct, explanation, ...o }) => o) }))
+    };
+    const attempts = user ? (store.practiceQuizAttempts[quiz.id] || []).filter((a) => a.student_id === user.id) : [];
+    return clone({ ...sanitized, attempts });
+}
+
+export function demoCreatePracticeQuiz({ kind, categoryId, courseId, title, description, questions }) {
+    const user = requireActiveUser();
+    const quiz = {
+        id: genId(),
+        kind,
+        category_id: categoryId ? Number(categoryId) : null,
+        course_id: courseId ? Number(courseId) : null,
+        title,
+        description: description || null,
+        created_by: user.id,
+        created_at: nowIso(),
+        questions: questions.map((q, qi) => ({
+            id: genId(),
+            question_text: q.text,
+            position: qi,
+            options: q.options.map((o, oi) => ({ id: genId(), option_text: o.text, is_correct: Boolean(o.isCorrect), explanation: o.explanation || null, position: oi }))
+        }))
+    };
+    store.practiceQuizzes.push(quiz);
+    return clone(quiz);
+}
+
+export function demoDeletePracticeQuiz(id) {
+    store.practiceQuizzes = store.practiceQuizzes.filter((q) => q.id !== Number(id));
+    delete store.practiceQuizAttempts[id];
+    return { success: true };
+}
+
+export function demoSubmitPracticeAttempt(id, answers) {
+    const user = requireActiveUser();
+    const quiz = store.practiceQuizzes.find((q) => q.id === Number(id));
+    if (!quiz) throw demoError("Practice quiz not found");
+
+    const answerMap = new Map((answers || []).map((a) => [Number(a.questionId), Number(a.optionId)]));
+    let correctCount = 0;
+    const results = quiz.questions.map((question) => {
+        const correctOption = question.options.find((o) => o.is_correct);
+        const selectedOptionId = answerMap.get(question.id) ?? null;
+        const isCorrect = Boolean(correctOption) && selectedOptionId === correctOption.id;
+        if (isCorrect) correctCount += 1;
+        return { questionId: question.id, correctOptionId: correctOption?.id ?? null, selectedOptionId, isCorrect, explanation: correctOption?.explanation || null };
+    });
+
+    const score = quiz.questions.length ? Math.round((correctCount / quiz.questions.length) * 100) : 0;
+    const attempt = { id: genId(), quiz_id: quiz.id, student_id: user.id, score, submitted_at: nowIso() };
+    if (!store.practiceQuizAttempts[quiz.id]) store.practiceQuizAttempts[quiz.id] = [];
+    store.practiceQuizAttempts[quiz.id].unshift(attempt);
+
+    return clone({ attempt, score, results });
+}
+
+// --- learning portfolio ------------------------------------------------------
+
+function findSubmissionById(submissionId) {
+    for (const [taskId, subs] of Object.entries(store.submissions)) {
+        const found = subs.find((s) => s.id === Number(submissionId));
+        if (found) return { submission: found, taskId: Number(taskId) };
+    }
+    return null;
+}
+
+function findTaskById(taskId) {
+    for (const tasks of Object.values(store.tasks)) {
+        const found = tasks.find((t) => t.id === Number(taskId));
+        if (found) return found;
+    }
+    return null;
+}
+
+export function demoListMySubmissions() {
+    const user = requireActiveUser();
+    const rows = [];
+    for (const [taskId, subs] of Object.entries(store.submissions)) {
+        const task = findTaskById(taskId);
+        if (!task) continue;
+        const course = findCourseById(task.course_id);
+        subs
+            .filter((s) => s.student_id === user.id)
+            .forEach((s) => rows.push({ ...s, task_title: task.title, course_id: task.course_id, course_title: course?.title, total_marks: task.total_marks }));
+    }
+    return clone(rows.sort((a, b) => new Date(b.submitted_at) - new Date(a.submitted_at)));
+}
+
+function hydratePortfolioItem(item) {
+    const found = findSubmissionById(item.submission_id);
+    const task = found ? findTaskById(found.taskId) : null;
+    const course = task ? findCourseById(task.course_id) : null;
+    return {
+        ...item,
+        submission_description: found?.submission.description,
+        attachment_url: found?.submission.attachment_url,
+        submitted_at: found?.submission.submitted_at,
+        task_title: task?.title,
+        course_title: course?.title
+    };
+}
+
+export function demoListMyPortfolio() {
+    const user = requireActiveUser();
+    return clone(store.portfolioItems.filter((p) => p.student_id === user.id).map(hydratePortfolioItem));
+}
+
+export function demoGetPublicPortfolio(studentId) {
+    return clone(
+        store.portfolioItems
+            .filter((p) => p.student_id === Number(studentId) && p.is_public)
+            .map((p) => {
+                const { student_id, submission_id, ...rest } = hydratePortfolioItem(p);
+                return rest;
+            })
+    );
+}
+
+export function demoAddToPortfolio({ submissionId, note, isPublic }) {
+    const user = requireActiveUser();
+    if (store.portfolioItems.some((p) => p.student_id === user.id && p.submission_id === Number(submissionId))) {
+        throw demoError("This submission is already in your portfolio");
+    }
+    const item = { id: genId(), student_id: user.id, submission_id: Number(submissionId), note: note || null, is_public: Boolean(isPublic), created_at: nowIso() };
+    store.portfolioItems.push(item);
+    return clone(hydratePortfolioItem(item));
+}
+
+export function demoUpdatePortfolioItem(id, { note, isPublic }) {
+    const item = store.portfolioItems.find((p) => p.id === Number(id));
+    if (!item) throw demoError("Portfolio item not found");
+    item.note = note || null;
+    item.is_public = Boolean(isPublic);
+    return clone(hydratePortfolioItem(item));
+}
+
+export function demoRemoveFromPortfolio(id) {
+    store.portfolioItems = store.portfolioItems.filter((p) => p.id !== Number(id));
+    return { success: true };
+}
+
+// --- lesson notes (private per-student) ------------------------------------
+
+export function demoListLessonNotes(lessonId) {
+    const user = requireActiveUser();
+    const notes = store.lessonNotes[lessonId] || [];
+    return clone(notes.filter((n) => n.student_id === user.id).sort((a, b) => new Date(b.created_at) - new Date(a.created_at)));
+}
+
+export function demoCreateLessonNote(lessonId, body) {
+    const user = requireActiveUser();
+    if (!store.lessonNotes[lessonId]) store.lessonNotes[lessonId] = [];
+    const note = { id: genId(), student_id: user.id, lesson_id: Number(lessonId), body, created_at: nowIso(), updated_at: nowIso() };
+    store.lessonNotes[lessonId].push(note);
+    return clone(note);
+}
+
+export function demoUpdateLessonNote(id, body) {
+    for (const notes of Object.values(store.lessonNotes)) {
+        const note = notes.find((n) => n.id === Number(id));
+        if (note) {
+            note.body = body;
+            note.updated_at = nowIso();
+            return clone(note);
+        }
+    }
+    throw demoError("Note not found");
+}
+
+export function demoDeleteLessonNote(id) {
+    for (const key of Object.keys(store.lessonNotes)) {
+        store.lessonNotes[key] = store.lessonNotes[key].filter((n) => n.id !== Number(id));
+    }
+    return { success: true };
+}
+
+// --- video bookmarks ---------------------------------------------------------
+
+export function demoListBookmarks(lessonId) {
+    const user = requireActiveUser();
+    const bookmarks = store.videoBookmarks[lessonId] || [];
+    return clone(bookmarks.filter((b) => b.student_id === user.id).sort((a, b) => a.timestamp_seconds - b.timestamp_seconds));
+}
+
+export function demoCreateBookmark(lessonId, { timestampSeconds, title }) {
+    const user = requireActiveUser();
+    if (!store.videoBookmarks[lessonId]) store.videoBookmarks[lessonId] = [];
+    const bookmark = {
+        id: genId(),
+        student_id: user.id,
+        lesson_id: Number(lessonId),
+        timestamp_seconds: Math.round(timestampSeconds),
+        title: title || null,
+        created_at: nowIso()
+    };
+    store.videoBookmarks[lessonId].push(bookmark);
+    return clone(bookmark);
+}
+
+export function demoDeleteBookmark(id) {
+    for (const key of Object.keys(store.videoBookmarks)) {
+        store.videoBookmarks[key] = store.videoBookmarks[key].filter((b) => b.id !== Number(id));
+    }
+    return { success: true };
+}
+
+// --- course reviews (seeded static copy + real student-submitted ones) -----
+
+const SORT_COMPARATORS = {
+    newest: (a, b) => new Date(b.created_at) - new Date(a.created_at),
+    oldest: (a, b) => new Date(a.created_at) - new Date(b.created_at),
+    highest: (a, b) => b.rating - a.rating || new Date(b.created_at) - new Date(a.created_at),
+    lowest: (a, b) => a.rating - b.rating || new Date(b.created_at) - new Date(a.created_at)
+};
+
+function reviewsForCourse(courseId) {
+    if (!store.reviews[courseId]) {
+        store.reviews[courseId] = demoReviewsForCourse(courseId).data.map((r) => ({ ...r, course_id: Number(courseId), created_at: daysAgo(Math.floor(Math.random() * 20) + 1) }));
+    }
+    return store.reviews[courseId];
+}
+
+export function demoListCourseReviews(courseId, params = {}) {
+    let reviews = clone(reviewsForCourse(courseId));
+    if (params.rating) reviews = reviews.filter((r) => r.rating === Number(params.rating));
+    reviews.sort(SORT_COMPARATORS[params.sort] || SORT_COMPARATORS.newest);
+    const average = reviews.length ? Math.round((reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length) * 10) / 10 : 0;
+    return { data: paginate(reviews, params).data, summary: { average, count: reviews.length } };
+}
+
+export function demoGetMyReviewStatus(courseId) {
+    const user = getActiveUser();
+    if (!user) return { review: null, eligible: false };
+    const reviews = reviewsForCourse(courseId);
+    const existing = reviews.find((r) => r.student_id === user.id) || null;
+    const enrollment = store.enrollments.find((e) => e.student_id === user.id && e.course_id === Number(courseId));
+    return { review: existing, eligible: Boolean(enrollment && enrollment.status === "completed" && !existing) };
+}
+
+export function demoCreateReview(courseId, { rating, comment }) {
+    const user = requireActiveUser();
+    const status = demoGetMyReviewStatus(courseId);
+    if (!status.eligible) throw demoError("You can only review a course after completing it");
+    const review = { id: genId(), course_id: Number(courseId), student_id: user.id, student_name: user.name, rating, comment: comment || null, created_at: nowIso(), updated_at: nowIso() };
+    reviewsForCourse(courseId).unshift(review);
+    return clone(review);
+}
+
+function findReviewAcrossCourses(id) {
+    for (const courseId of Object.keys(store.reviews)) {
+        const review = store.reviews[courseId].find((r) => r.id === Number(id));
+        if (review) return review;
+    }
+    return null;
+}
+
+export function demoUpdateReview(id, { rating, comment }) {
+    const user = requireActiveUser();
+    const review = findReviewAcrossCourses(id);
+    if (!review) throw demoError("Review not found");
+    if (review.student_id !== user.id) throw demoError("You can only edit your own review");
+    review.rating = rating;
+    review.comment = comment || null;
+    review.updated_at = nowIso();
+    return clone(review);
+}
+
+export function demoDeleteReview(id) {
+    const user = requireActiveUser();
+    const review = findReviewAcrossCourses(id);
+    if (!review) throw demoError("Review not found");
+    if (review.student_id !== user.id && !["admin", "super_admin"].includes(user.role)) {
+        throw demoError("You don't have permission to delete this review");
+    }
+    const list = store.reviews[review.course_id];
+    const index = list.findIndex((r) => r.id === Number(id));
+    if (index !== -1) list.splice(index, 1);
+}
+
+// Admin-wide moderation queue - every review across every course the demo
+// store has ever lazily generated reviews for (reviewsForCourse is only
+// populated once a course's reviews have actually been viewed/created).
+export function demoListAllReviews(params = {}) {
+    let all = Object.values(store.reviews).flat();
+    if (params.rating) all = all.filter((r) => r.rating === Number(params.rating));
+    if (params.courseId) all = all.filter((r) => r.course_id === Number(params.courseId));
+    all = all.map((r) => {
+        const course = findCourseById(r.course_id);
+        return { ...r, course_title: course?.title || "", student_email: r.student_email || "" };
+    });
+    all.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    return paginate(all, params);
+}
+
+// --- course announcements --------------------------------------------------
+
+export function demoListAnnouncements(courseId) {
+    const course = findCourseById(courseId);
+    if (!course.announcements) course.announcements = [];
+    return clone(course.announcements);
+}
+
+export function demoCreateAnnouncement(courseId, { title, message }) {
+    const user = requireActiveUser();
+    const course = findCourseById(courseId);
+    if (!course.announcements) course.announcements = [];
+    const announcement = {
+        id: genId(),
+        course_id: Number(courseId),
+        instructor_id: user.id,
+        instructor_name: user.name,
+        title,
+        message,
+        created_at: new Date().toISOString()
+    };
+    course.announcements.unshift(announcement);
+    return clone(announcement);
+}
+
+export function demoDeleteAnnouncement(id) {
+    for (const course of store.courses) {
+        if (course.announcements) course.announcements = course.announcements.filter((a) => a.id !== Number(id));
+    }
+    return { success: true };
 }
 
 // --- instructor applications --------------------------------------------
@@ -697,6 +1319,10 @@ export function demoEnrollInCourse(courseId) {
     const course = findCourseById(courseId);
     const existing = store.enrollments.find((e) => e.student_id === user.id && e.course_id === course.id);
     if (existing) return clone(existing);
+
+    // Mirrors the real backend's capacity check (enrollments.controller.js
+    // enroll()) - a full course waitlists instead of approving instantly.
+    const isFull = course.capacity && courseStudentCount(course.id) >= course.capacity;
     const enrollment = {
         id: genId(),
         student_id: user.id,
@@ -704,12 +1330,12 @@ export function demoEnrollInCourse(courseId) {
         student_email: user.email,
         course_id: course.id,
         course_title: course.title,
-        status: "approved",
+        status: isFull ? "waitlisted" : "approved",
         payment_status: "not_required",
         payment_proof_url: null,
         payment_rejection_reason: null,
         enrolled_at: nowIso(),
-        approved_at: nowIso(),
+        approved_at: isFull ? null : nowIso(),
         created_at: nowIso()
     };
     store.enrollments.push(enrollment);
@@ -834,6 +1460,8 @@ export function demoCompleteLesson(lessonId) {
     const course = findCourseByLessonId(lessonId);
     const enrollment = store.enrollments.find((e) => e.student_id === user.id && e.course_id === course.id);
     if (!enrollment || !hasCourseAccess(enrollment)) throw demoError("You must be enrolled in this course to track progress");
+    const lesson = course.curriculum.flatMap((m) => m.lessons).find((l) => l.id === Number(lessonId));
+    if (lesson?.release_at && new Date(lesson.release_at) > new Date()) throw demoError("This lesson is not available yet");
     const progress = store.lessonProgress[enrollment.id] || (store.lessonProgress[enrollment.id] = {});
     progress[Number(lessonId)] = "completed";
 
@@ -858,11 +1486,15 @@ export function demoGetEnrollmentProgress(enrollmentId) {
             description: l.description || "",
             video_url: l.video_url || null,
             has_quiz: Boolean(store.quizzes[l.id]),
+            has_resources: Boolean(l.resources?.length),
+            release_at: l.release_at || null,
+            locked: Boolean(l.release_at && new Date(l.release_at) > new Date()),
             status: progress[l.id] === "completed" ? "completed" : "not_started"
         }))
     );
     const completed = lessons.filter((l) => l.status === "completed").length;
     return {
+        enrollment: clone(enrollment),
         course: { title: course.title, description: course.description, level: course.level, totalLessons: lessons.length },
         percentComplete: lessons.length ? Math.round((completed / lessons.length) * 100) : 0,
         lessons,
@@ -960,6 +1592,8 @@ export function demoSubmitQuizAttempt(lessonId, answers) {
     if (!quizEnrollment || !hasCourseAccess(quizEnrollment)) {
         throw demoError("You must be enrolled in this course to take its quizzes");
     }
+    const quizLesson = quizCourse.curriculum.flatMap((m) => m.lessons).find((l) => l.id === Number(lessonId));
+    if (quizLesson?.release_at && new Date(quizLesson.release_at) > new Date()) throw demoError("This lesson is not available yet");
 
     const answerMap = new Map((answers || []).map((a) => [Number(a.questionId), Number(a.optionId)]));
     let correctCount = 0;
@@ -1007,6 +1641,20 @@ export function demoListQuestions(lessonId, params) {
     const course = findCourseByLessonId(lessonId);
     assertCanParticipate(course, user);
     const items = store.questions[Number(lessonId)] || [];
+    return paginate(items, params);
+}
+
+export function demoListAllQuestions(params = {}) {
+    const items = [];
+    for (const [lessonId, questions] of Object.entries(store.questions)) {
+        const course = findCourseByLessonId(lessonId);
+        const lesson = course?.curriculum.flatMap((m) => m.lessons).find((l) => l.id === Number(lessonId));
+        for (const q of questions) {
+            if (params.courseId && course?.id !== Number(params.courseId)) continue;
+            items.push({ ...q, course_title: course?.title, lesson_title: lesson?.title, answer_count: q.answers?.length || 0 });
+        }
+    }
+    items.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     return paginate(items, params);
 }
 
@@ -1298,6 +1946,65 @@ function hasPerfectQuizScore(studentId) {
     return Object.values(store.quizAttempts).some((attempts) => attempts.some((a) => a.student_id === studentId && a.score === 100));
 }
 
+function weeklyPeriodKey() {
+    const now = new Date();
+    const dayNum = (now.getDay() + 6) % 7;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - dayNum);
+    return monday.toISOString().slice(0, 10);
+}
+
+function dailyPeriodKey() {
+    return new Date().toISOString().slice(0, 10);
+}
+
+function isThisWeek(dateString) {
+    return new Date(dateString) >= new Date(weeklyPeriodKey());
+}
+
+// Demo mode has no completed_at history for lessons (just a flat status
+// map), so "completed a lesson today" is approximated as "completed any
+// lesson in this session" - an honest simplification, same spirit as the
+// streak widget's decorative 7-day bars noted elsewhere in this file.
+function countLessonsCompletedToday() {
+    return Object.values(store.lessonProgress).some((progress) => Object.values(progress).includes("completed")) ? 1 : 0;
+}
+
+function countQuizzesPassedThisWeek(studentId) {
+    let count = 0;
+    for (const attempts of Object.values(store.quizAttempts)) {
+        if (attempts.some((a) => a.student_id === studentId && a.passed && isThisWeek(a.submitted_at))) count += 1;
+    }
+    return count;
+}
+
+function countTasksSubmittedThisWeek(studentId) {
+    let count = 0;
+    for (const submissions of Object.values(store.submissions)) {
+        count += submissions.filter((s) => s.student_id === studentId && isThisWeek(s.submitted_at)).length;
+    }
+    return count;
+}
+
+const MISSION_CATALOG = [
+    { key: "daily-lesson", period: "daily", title: "Keep Learning", description: "Complete at least 1 lesson today", icon: "📘", goal: 1, points: 10, periodKey: dailyPeriodKey, progress: () => countLessonsCompletedToday() },
+    { key: "weekly-quiz", period: "weekly", title: "Prove It", description: "Pass at least 1 quiz this week", icon: "🧠", goal: 1, points: 25, periodKey: weeklyPeriodKey, progress: (sid) => countQuizzesPassedThisWeek(sid) },
+    { key: "weekly-task", period: "weekly", title: "Hand It In", description: "Submit at least 1 task this week", icon: "📝", goal: 1, points: 25, periodKey: weeklyPeriodKey, progress: (sid) => countTasksSubmittedThisWeek(sid) }
+];
+
+function checkAndAwardMissions(studentId) {
+    const completions = store.missionCompletions[studentId] || (store.missionCompletions[studentId] = {});
+    for (const mission of MISSION_CATALOG) {
+        const periodKey = mission.periodKey();
+        const key = `${mission.key}:${periodKey}`;
+        if (completions[key]) continue;
+        if (mission.progress(studentId) >= mission.goal) {
+            completions[key] = true;
+            store.points[studentId] = (store.points[studentId] || 0) + mission.points;
+        }
+    }
+}
+
 function checkAndAwardBadges(studentId) {
     const earned = store.badges[studentId] || (store.badges[studentId] = []);
     const earnedKeys = new Set(earned.map((b) => b.badge_key));
@@ -1322,6 +2029,7 @@ function recordActivity(studentId) {
         streak.last_activity_date = today;
     }
     checkAndAwardBadges(studentId);
+    checkAndAwardMissions(studentId);
 }
 
 export function demoGetGamificationStats() {
@@ -1345,7 +2053,23 @@ export function demoGetGamificationStats() {
                 goal: goal || null,
                 progress: !isEarned && progress ? progress(user.id) : null
             };
-        })
+        }),
+        missions: MISSION_CATALOG.map((mission) => {
+            const periodKey = mission.periodKey();
+            const completed = Boolean((store.missionCompletions[user.id] || {})[`${mission.key}:${periodKey}`]);
+            return {
+                key: mission.key,
+                period: mission.period,
+                title: mission.title,
+                description: mission.description,
+                icon: mission.icon,
+                goal: mission.goal,
+                points: mission.points,
+                progress: Math.min(mission.progress(user.id), mission.goal),
+                completed
+            };
+        }),
+        points: store.points[user.id] || 0
     };
 }
 
@@ -1400,6 +2124,24 @@ export function demoGetRecommendedCourses(courseId) {
         .filter((c) => c.id && c.status === "published")
         .sort((a, b) => b.co_enrollment_count - a.co_enrollment_count)
         .slice(0, 6);
+}
+
+export function demoGetRecommendationsForMe() {
+    const user = requireActiveUser();
+    const myCourseIds = store.enrollments.filter((e) => e.student_id === user.id && e.status !== "cancelled").map((e) => e.course_id);
+    const myCategoryIds = new Set(
+        store.enrollments
+            .filter((e) => e.student_id === user.id && ["approved", "completed"].includes(e.status))
+            .map((e) => findCourseById(e.course_id)?.category_id)
+            .filter(Boolean)
+    );
+
+    const published = store.courses.filter((c) => c.status === "published" && !myCourseIds.includes(c.id));
+    const withCounts = published.map((c) => ({ ...c, student_count: courseStudentCount(c.id) }));
+    const matching = withCounts.filter((c) => myCategoryIds.has(c.category_id)).sort((a, b) => b.student_count - a.student_count);
+    if (matching.length > 0) return matching.slice(0, 6);
+
+    return withCounts.sort((a, b) => b.student_count - a.student_count).slice(0, 6);
 }
 
 // --- tasks -----------------------------------------------------------------
@@ -1483,6 +2225,7 @@ export function demoSubmitTask(taskId, { description }) {
         }
     }
 
+    recordActivity(user.id);
     return clone(submission);
 }
 
@@ -1505,12 +2248,37 @@ export function demoListSubmissions(taskId, params) {
     return paginate(withPeerStats, params);
 }
 
-export function demoGradeSubmission(taskId, submissionId, obtainedMarks) {
+export function demoGradeSubmission(taskId, submissionId, obtainedMarks, criterionScores) {
     const list = store.submissions[Number(taskId)] || [];
     const submission = list.find((s) => s.id === Number(submissionId));
     if (!submission) throw demoError("Submission not found");
     submission.obtained_marks = Number(obtainedMarks);
+    if (Array.isArray(criterionScores) && criterionScores.length > 0) {
+        const key = `${taskId}:${submission.student_id}`;
+        store.criterionScores[key] = criterionScores.map((entry) => {
+            const criterion = (store.rubrics[taskId] || []).find((c) => c.id === Number(entry.criterionId));
+            return { criterion_id: Number(entry.criterionId), score: Number(entry.score), feedback: entry.feedback || null, label: criterion?.label, max_marks: criterion?.max_marks };
+        });
+    }
     return clone(submission);
+}
+
+// --- rubrics -----------------------------------------------------------------
+
+export function demoGetRubric(taskId) {
+    return clone(store.rubrics[taskId] || []);
+}
+
+export function demoSaveRubric(taskId, criteria) {
+    const saved = criteria.map((c, i) => ({ id: genId(), task_id: Number(taskId), label: c.label, max_marks: c.maxMarks, position: i }));
+    store.rubrics[taskId] = saved;
+    return clone(saved);
+}
+
+export function demoGetCriterionScores(taskId, studentId) {
+    const user = requireActiveUser();
+    const key = `${taskId}:${studentId || user.id}`;
+    return clone(store.criterionScores[key] || []);
 }
 
 // --- peer reviews --------------------------------------------------------
@@ -1673,6 +2441,83 @@ export function demoRejectPayment(enrollmentId, reason) {
     return clone(enrollment);
 }
 
+// --- refund requests -------------------------------------------------------
+
+export function demoRequestRefund(enrollmentId, reason) {
+    const user = requireActiveUser();
+    const enrollment = findEnrollmentById(enrollmentId);
+    if (enrollment.student_id !== user.id) throw demoError("You can only request a refund for your own enrollment");
+    if (enrollment.payment_status !== "approved") throw demoError("Only an approved, paid enrollment can be refunded");
+    const pending = store.refundRequests.find((r) => r.enrollment_id === enrollment.id && r.status === "pending");
+    if (pending) throw demoError("You already have a refund request pending review for this course");
+    if (!reason?.trim()) throw demoError("Tell us why you're requesting a refund");
+
+    const course = findCourseById(enrollment.course_id);
+    const refundRequest = {
+        id: genId(),
+        enrollment_id: enrollment.id,
+        student_id: user.id,
+        course_id: enrollment.course_id,
+        course_title: course?.title || "",
+        reason: reason.trim(),
+        status: "pending",
+        reviewed_by: null,
+        reviewed_at: null,
+        rejection_reason: null,
+        created_at: nowIso()
+    };
+    store.refundRequests.push(refundRequest);
+    return clone(refundRequest);
+}
+
+export function demoListMyRefundRequests() {
+    const user = requireActiveUser();
+    return clone(
+        store.refundRequests
+            .filter((r) => r.student_id === user.id)
+            .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+    );
+}
+
+export function demoListRefundRequests(params) {
+    let items = store.refundRequests;
+    if (params?.status) items = items.filter((r) => r.status === params.status);
+    items = items.map((r) => {
+        const student = store.users.find((u) => u.id === r.student_id);
+        const course = findCourseById(r.course_id);
+        return { ...r, student_name: student?.name || "", student_email: student?.email || "", course_price: course?.price || null };
+    });
+    return paginate(items, params);
+}
+
+function findRefundRequestById(id) {
+    const refundRequest = store.refundRequests.find((r) => r.id === Number(id));
+    if (!refundRequest) throw demoError("Refund request not found");
+    return refundRequest;
+}
+
+export function demoApproveRefundRequest(id) {
+    const refundRequest = findRefundRequestById(id);
+    if (refundRequest.status !== "pending") throw demoError("This refund request has already been reviewed");
+    refundRequest.status = "approved";
+    refundRequest.reviewed_at = nowIso();
+
+    const enrollment = findEnrollmentById(refundRequest.enrollment_id);
+    enrollment.payment_status = "refunded";
+    enrollment.status = "cancelled";
+
+    return clone(refundRequest);
+}
+
+export function demoRejectRefundRequest(id, reason) {
+    const refundRequest = findRefundRequestById(id);
+    if (refundRequest.status !== "pending") throw demoError("This refund request has already been reviewed");
+    refundRequest.status = "rejected";
+    refundRequest.rejection_reason = reason || null;
+    refundRequest.reviewed_at = nowIso();
+    return clone(refundRequest);
+}
+
 // --- contact messages (admin) --------------------------------------------
 
 export function demoListContactMessages(params) {
@@ -1790,4 +2635,52 @@ const DEMO_ACTIVITY = [
 
 export function demoGetRecentActivity(limit = 10) {
     return clone(DEMO_ACTIVITY.slice(0, limit));
+}
+
+function dayKey(dateString) {
+    return new Date(dateString).toISOString().slice(0, 10);
+}
+
+export function demoGetAnalyticsTrends({ dateFrom, dateTo } = {}) {
+    const since = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const until = dateTo ? new Date(`${dateTo}T23:59:59`).getTime() : Infinity;
+    const recentEnrollments = store.enrollments.filter((e) => {
+        const t = new Date(e.created_at).getTime();
+        return t >= since && t <= until;
+    });
+
+    const enrollmentsByDay = {};
+    recentEnrollments.forEach((e) => {
+        const key = dayKey(e.created_at);
+        enrollmentsByDay[key] = (enrollmentsByDay[key] || 0) + 1;
+    });
+    const enrollmentTrend = Object.entries(enrollmentsByDay)
+        .map(([day, count]) => ({ day, count }))
+        .sort((a, b) => a.day.localeCompare(b.day));
+
+    const revenueByDay = {};
+    recentEnrollments
+        .filter((e) => e.payment_status === "approved")
+        .forEach((e) => {
+            const course = findCourseById(e.course_id);
+            const key = dayKey(e.created_at);
+            revenueByDay[key] = (revenueByDay[key] || 0) + Number(course?.price || 0);
+        });
+    const revenueTrend = Object.entries(revenueByDay)
+        .map(([day, revenue]) => ({ day, revenue }))
+        .sort((a, b) => a.day.localeCompare(b.day));
+
+    const statusCounts = {};
+    store.courses.forEach((c) => {
+        statusCounts[c.status] = (statusCounts[c.status] || 0) + 1;
+    });
+    const statusBreakdown = Object.entries(statusCounts).map(([status, count]) => ({ status, count }));
+
+    const topCourses = store.courses
+        .filter((c) => c.status === "published")
+        .map((c) => ({ id: c.id, title: c.title, student_count: courseStudentCount(c.id) }))
+        .sort((a, b) => b.student_count - a.student_count)
+        .slice(0, 5);
+
+    return { enrollmentTrend, revenueTrend, statusBreakdown, topCourses };
 }

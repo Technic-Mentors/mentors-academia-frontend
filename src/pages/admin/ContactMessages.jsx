@@ -10,7 +10,7 @@ import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import Button from "../../components/Button.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import Pill from "../../components/Pill.jsx";
-import FormField, { inputClass } from "../../components/FormField.jsx";
+import FormField, { adminInputClass } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
 import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
@@ -53,11 +53,15 @@ export default function ContactMessages() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Contact messages" }]} />
-            <div className="mb-3 flex flex-wrap items-end justify-between gap-4">
+            <div className="fade-up relative mb-4 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
                 <div>
                     <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Contact messages</h2>
                     <p className="mt-1 text-sm text-[#6b7589]">Read and manage messages submitted through the public website.</p>
                 </div>
+                <img src="/assets/admin/contact-messages.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
+            </div>
+
+            <div className="mb-3 flex flex-wrap items-end justify-end gap-4">
                 <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
             </div>
 
@@ -231,11 +235,11 @@ function ReplyModal({ message, onClose, onSent }) {
                     </p>
                     {error && <p className="mb-4 text-sm font-medium text-rose-600">{error}</p>}
                     <FormField label="Subject">
-                        <input className={inputClass} value={subject} onChange={(e) => setSubject(e.target.value)} required maxLength={255} />
+                        <input className={adminInputClass} value={subject} onChange={(e) => setSubject(e.target.value)} required maxLength={255} />
                     </FormField>
                     <FormField label="Your reply">
                         <textarea
-                            className={inputClass}
+                            className={adminInputClass}
                             rows={6}
                             value={body}
                             onChange={(e) => setBody(e.target.value)}

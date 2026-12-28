@@ -11,6 +11,15 @@ export const listQuestions = (lessonId, params) =>
             return demoStore.demoListQuestions(lessonId, params);
         });
 
+export const listAllQuestions = (params) =>
+    api
+        .get("/admin/discussions/questions", { params })
+        .then((r) => r.data)
+        .catch((err) => {
+            if (!isOffline(err)) throw err;
+            return demoStore.demoListAllQuestions(params);
+        });
+
 export const createQuestion = (lessonId, body) =>
     api
         .post(`/lessons/${lessonId}/questions`, { body })

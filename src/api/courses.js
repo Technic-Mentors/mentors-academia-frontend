@@ -36,6 +36,15 @@ export const listMyCourses = (params) =>
             return demoStore.demoListMyCourses(params);
         });
 
+export const getMyCourseStats = () =>
+    api
+        .get("/courses/mine/stats")
+        .then((r) => r.data.data)
+        .catch((err) => {
+            if (!isOffline(err)) throw err;
+            return demoStore.demoGetInstructorCourseStats();
+        });
+
 export const listCoursesForAdmin = (params) =>
     api
         .get("/courses/admin", { params })
@@ -61,6 +70,15 @@ export const getRecommendedCourses = (courseId) =>
         .catch((err) => {
             if (!isOffline(err)) throw err;
             return demoStore.demoGetRecommendedCourses(courseId);
+        });
+
+export const getRecommendationsForMe = () =>
+    api
+        .get("/courses/recommendations/for-me")
+        .then((r) => r.data.data)
+        .catch((err) => {
+            if (!isOffline(err)) throw err;
+            return demoStore.demoGetRecommendationsForMe();
         });
 
 export const createCourse = ({ thumbnail, ...fields }) =>
@@ -170,16 +188,22 @@ export const createLesson = (moduleId, { video, ...fields }) =>
             return demoStore.demoCreateLesson(moduleId, fields);
         });
 
-export const updateLesson = (id, { video, ...fields }) =>
-    api
-        .patch(`/lessons/${id}`, toFormData(fields, { video }), {
+export const updateLesson = (id, { video, releaseAt, ...fields }) => {
+    const form = toFormData(fields, { video });
+    // toFormData drops "" (it treats that as "no value"), but an explicit ""
+    // here means "clear the scheduled release date" - append it directly so
+    // that intent reaches the backend instead of being silently dropped.
+    if (releaseAt !== undefined) form.append("releaseAt", releaseAt);
+    return api
+        .patch(`/lessons/${id}`, form, {
             headers: { "Content-Type": "multipart/form-data" }
         })
         .then((r) => r.data.data)
         .catch((err) => {
             if (!isOffline(err)) throw err;
-            return demoStore.demoUpdateLesson(id, fields);
+            return demoStore.demoUpdateLesson(id, { ...fields, releaseAt });
         });
+};
 
 export const deleteLesson = (id) =>
     api

@@ -10,6 +10,7 @@ import Pagination from "../../components/Pagination.jsx";
 import CertificateViewerModal from "../../components/CertificateViewerModal.jsx";
 import PageHeader from "../../components/PageHeader.jsx";
 import { courseGradient, topicThumbnail } from "../../utils/courseThumbnail.js";
+import Icon from "../../components/Icon.jsx";
 
 export default function Certificates() {
     const { user } = useAuth();
@@ -105,7 +106,7 @@ export default function Certificates() {
                     </p>
                 </div>
                 <div className="mx-auto shrink-0 rounded-2xl bg-white/90 px-6 py-4 text-center shadow-sm md:mx-0">
-                    <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-[#fdf1e4] text-lg text-[#c06a16]">🎓</span>
+                    <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-[#fdf1e4] text-[#c06a16]"><Icon name="graduationCap" className="h-5 w-5" /></span>
                     <p className="mt-2 text-2xl font-bold text-[#5a4a1f]">{pagination?.totalRecords ?? data.length}</p>
                     <p className="text-xs font-medium text-[#8a7b4a]">Earned</p>
                 </div>
@@ -116,7 +117,7 @@ export default function Certificates() {
             ) : (
                 <>
                 <div className="mb-4 flex items-center gap-2.5">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#fdf1e4] text-sm text-[#c06a16]">🏅</span>
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#fdf1e4] text-[#c06a16]"><Icon name="trophy" className="h-4 w-4" /></span>
                     <h3 className="text-sm font-bold text-[#1f2e22]">Your Achievements</h3>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -127,8 +128,8 @@ export default function Certificates() {
                             className="group relative overflow-hidden rounded-2xl border border-[#e8d9a8] bg-[#fdf8ec] p-5 text-left transition hover:-translate-y-1 hover:shadow-xl hover:shadow-[#a6821f]/[.08]"
                         >
                             <img src="/assets/certificates/seal.png" alt="" className="absolute -right-2 -top-2 h-14 w-14 opacity-95" aria-hidden="true" />
-                            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-[#d9bf6e] bg-white text-lg">
-                                🎓
+                            <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-[#d9bf6e] bg-white text-[#c06a16]">
+                                <Icon name="graduationCap" className="h-5 w-5" />
                             </div>
                             <div className="mt-3 min-w-0">
                                 <p className="truncate font-semibold text-[#5a4a1f]">{cert.course_title}</p>
@@ -162,7 +163,7 @@ export default function Certificates() {
                                 className="group relative overflow-hidden rounded-2xl border border-[#e8d9a8] bg-[#fdf8ec] p-5 text-left transition hover:-translate-y-1 hover:shadow-xl hover:shadow-[#a6821f]/[.08]"
                             >
                                 <img src="/assets/certificates/seal.png" alt="" className="absolute -right-2 -top-2 h-14 w-14 opacity-95" aria-hidden="true" />
-                                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-[#d9bf6e] bg-white text-lg">🏆</div>
+                                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 border-[#d9bf6e] bg-white text-[#c06a16]"><Icon name="trophy" className="h-5 w-5" /></div>
                                 <div className="mt-3 min-w-0">
                                     <p className="truncate font-semibold text-[#5a4a1f]">{cert.path_title}</p>
                                     <p className="mt-1 text-xs text-[#a6821f]">Cert No. {cert.certificate_number}</p>
@@ -180,7 +181,7 @@ export default function Certificates() {
             {inProgress.length > 0 && (
                 <div className="mt-10">
                     <h3 className="flex items-center gap-2 text-lg font-semibold text-[#344638]">
-                        <span>⏱</span> In-Progress Certificates
+                        <Icon name="clock" className="h-4 w-4" /> In-Progress Certificates
                     </h3>
                     <p className="mt-1 text-sm text-[#7b877d]">
                         A full preview of the modern certificate you'll earn once you finish the course (and pass any
@@ -201,7 +202,7 @@ export default function Certificates() {
                                     ) : topicSrc ? (
                                         <img src={topicSrc} alt="" className="h-full w-full rounded-xl object-cover" />
                                     ) : (
-                                        <span className="opacity-90">🎓</span>
+                                        <Icon name="graduationCap" className="h-6 w-6 opacity-90" />
                                     )}
                                 </div>
                                 <div className="min-w-0 flex-1">

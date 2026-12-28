@@ -10,7 +10,7 @@ import Modal from "../../components/Modal.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import Pagination from "../../components/Pagination.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
-import FormField, { inputClass } from "../../components/FormField.jsx";
+import FormField, { adminInputClass, AdminUploadBox } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
 import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
@@ -54,20 +54,22 @@ export default function AdminLearningPaths() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Learning paths" }]} />
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+            <div className="fade-up relative mb-4 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
                 <div>
                     <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Learning paths</h2>
-                    <p className="mt-1 text-sm text-[#6b7589]">
+                    <p className="mt-1 max-w-lg text-sm text-[#6b7589]">
                         Bundle several published courses into a sequential specialization. Completing every course in a
                         path issues a combined specialization certificate.
                     </p>
                 </div>
-                <div className="flex items-center gap-2">
-                    <Button tone="admin" onClick={() => setFormTarget({})}>
-                        + Add learning path
-                    </Button>
-                    <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
-                </div>
+                <img src="/assets/admin/learning-paths.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
+            </div>
+
+            <div className="mb-4 flex items-center justify-end gap-2">
+                <Button tone="admin" onClick={() => setFormTarget({})}>
+                    + Add learning path
+                </Button>
+                <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
             </div>
 
             {error && (
@@ -198,18 +200,13 @@ function PathFormModal({ target, onClose, onSaved }) {
             <form onSubmit={submit}>
                 {error && <p className="mb-4 text-sm font-medium text-rose-600">{error}</p>}
                 <FormField label="Title">
-                    <input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} required minLength={5} maxLength={255} autoFocus />
+                    <input className={adminInputClass} placeholder="Path Title" value={title} onChange={(e) => setTitle(e.target.value)} required minLength={5} maxLength={255} autoFocus />
                 </FormField>
                 <FormField label="Description (optional)">
-                    <textarea className={inputClass} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
+                    <textarea className={adminInputClass} placeholder="Description" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />
                 </FormField>
                 <FormField label="Thumbnail (optional)">
-                    <div className="flex items-center gap-3">
-                        <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#eef1f8] text-sm font-semibold text-[#4a5a85]">
-                            {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : <span>—</span>}
-                        </div>
-                        <input type="file" accept="image/*" onChange={(e) => setThumbnail(e.target.files?.[0] || null)} />
-                    </div>
+                    <AdminUploadBox preview={preview} onChange={(e) => setThumbnail(e.target.files?.[0] || null)} />
                 </FormField>
                 <div className="mt-6 flex justify-end gap-2">
                     <Button tone="admin" type="button" variant="secondary" onClick={onClose} disabled={saving}>
@@ -306,7 +303,7 @@ function PathCoursesModal({ target, onClose, onSaved }) {
                 <div>
                     <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-[#8a94a6]">Available published courses</p>
                     <input
-                        className={`${inputClass} mb-2`}
+                        className={`${adminInputClass} mb-2`}
                         placeholder="Search courses..."
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}

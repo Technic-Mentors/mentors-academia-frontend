@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import Modal from "./Modal.jsx";
 import Button from "./Button.jsx";
-import { inputClass } from "./FormField.jsx";
+import { inputClass, adminInputClass } from "./FormField.jsx";
 
 /**
  * Replaces window.prompt() for "reason for rejecting / sending back" actions
@@ -25,7 +25,8 @@ export default function PromptDialog({ open, onClose, onSubmit, title, label, re
                 <label className="block">
                     <span className="mb-2 block text-sm font-semibold text-[#46564a]">{label}</span>
                     <textarea
-                        className={inputClass}
+                        className={tone === "admin" ? adminInputClass : inputClass}
+                        placeholder={tone === "admin" ? "Reason for rejection..." : undefined}
                         rows={4}
                         value={value}
                         onChange={(e) => setValue(e.target.value)}

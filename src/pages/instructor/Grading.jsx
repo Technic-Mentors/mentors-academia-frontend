@@ -14,32 +14,87 @@ export default function Grading() {
     const { taskId } = useParams();
     const fetcher = (params) => tasksApi.listSubmissions(taskId, params);
     const { data, pagination, isLoading, error, setPage, setLimit, refetch } = usePaginatedList(fetcher, {}, [taskId]);
+    const [reviewSubmissionId, setReviewSubmissionId] = useState(null);
+    const [rubricTarget, setRubricTarget] = useState(null);
 
     if (isLoading) return <LoadingSpinner />;
     if (error) return <ErrorState message={error} onRetry={refetch} />;
 
     return (
-        <div className="max-w-2xl">
-            <h2 className="mb-4 text-lg font-semibold text-[#26392e]">Submissions</h2>
+        <div className="max-w-3xl">
+            <h2 className="mb-4 text-lg font-semibold text-[#26392e]">Task Submissions</h2>
             {data.length === 0 ? (
                 <EmptyState title="No submissions yet" />
             ) : (
-                <div className="space-y-3">
-                    {data.map((submission) => (
-                        <SubmissionRow key={submission.id} submission={submission} taskId={taskId} onGraded={refetch} />
-                    ))}
+                <div className="overflow-hidden rounded-2xl border border-[#e7ece5] bg-white">
+                    {/* Table on sm+ screens */}
+                    <table className="hidden w-full text-left text-sm sm:table">
+                        <thead>
+                            <tr className="border-b border-[#f0f2ef] bg-[#fafbf8] text-xs font-semibold uppercase tracking-wide text-[#8a948b]">
+                                <th className="px-5 py-3">Student</th>
+                                <th className="px-5 py-3">Submission</th>
+                                <th className="px-5 py-3">Score</th>
+                                <th className="px-5 py-3 text-right">Peer reviews</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {data.map((submission) => (
+                                <SubmissionRow
+                                    key={submission.id}
+                                    submission={submission}
+                                    taskId={taskId}
+                                    onGraded={refetch}
+                                    onViewReviews={() => setReviewSubmissionId(submission.id)}
+                                    onOpenRubric={() => setRubricTarget(submission)}
+                                    layout="row"
+                                />
+                            ))}
+                        </tbody>
+                    </table>
+
+                    {/* Stacked cards on mobile */}
+                    <div className="divide-y divide-[#f0f2ef] sm:hidden">
+                        {data.map((submission) => (
+                            <SubmissionRow
+                                key={submission.id}
+                                submission={submission}
+                                taskId={taskId}
+                                onGraded={refetch}
+                                onViewReviews={() => setReviewSubmissionId(submission.id)}
+                                onOpenRubric={() => setRubricTarget(submission)}
+                                layout="card"
+                            />
+                        ))}
+                    </div>
                 </div>
             )}
-            <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
+            <div className="mt-3">
+                <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
+            </div>
+
+            <PeerReviewsModal
+                open={Boolean(reviewSubmissionId)}
+                onClose={() => setReviewSubmissionId(null)}
+                submissionId={reviewSubmissionId}
+            />
+
+            <RubricGradeModal
+                taskId={taskId}
+                submission={rubricTarget}
+                onClose={() => setRubricTarget(null)}
+                onGraded={() => {
+                    setRubricTarget(null);
+                    refetch();
+                }}
+            />
         </div>
     );
 }
 
-function SubmissionRow({ submission, taskId, onGraded }) {
+function SubmissionRow({ submission, taskId, onGraded, onViewReviews, onOpenRubric, layout }) {
     const toast = useToast();
     const [marks, setMarks] = useState(submission.obtained_marks ?? "");
     const [saving, setSaving] = useState(false);
-    const [peerModalOpen, setPeerModalOpen] = useState(false);
 
     const graded = submission.obtained_marks !== null && submission.obtained_marks !== undefined;
     const hasPeerReviews = submission.peer_reviews_assigned > 0;
@@ -56,44 +111,72 @@ function SubmissionRow({ submission, taskId, onGraded }) {
         }
     };
 
-    return (
-        <div className="rounded-2xl border border-[#e7ece5] bg-white p-4 sm:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-semibold text-[#344638]">{submission.student_name}</p>
-                <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${graded ? "bg-[#eaf2e8] text-[#507456]" : "bg-amber-50 text-amber-700"}`}>
-                    {graded ? "Graded" : "Not graded"}
-                </span>
-            </div>
-            <p className="mt-2 whitespace-pre-wrap text-sm text-[#60705f]">{submission.description}</p>
-            {submission.attachment_url && (
-                <a href={submission.attachment_url} target="_blank" rel="noreferrer" className="mt-1 inline-block text-sm font-medium text-[#52765b] hover:underline">
+    const submissionCell = (
+        <div className="min-w-0">
+            {submission.attachment_url ? (
+                <a href={submission.attachment_url} target="_blank" rel="noreferrer" className="font-medium text-[#52765b] hover:underline">
                     View attachment
                 </a>
+            ) : (
+                <p className="truncate text-[#60705f]">{submission.description || "—"}</p>
             )}
-            {hasPeerReviews && (
-                <button
-                    onClick={() => setPeerModalOpen(true)}
-                    className="mt-2 block text-xs font-semibold text-[#6c7f6e] hover:underline"
-                >
-                    Peer reviews: {submission.peer_reviews_submitted}/{submission.peer_reviews_assigned} submitted
-                    {submission.peer_avg_score != null ? ` · avg ${Number(submission.peer_avg_score).toFixed(1)}` : ""}
-                </button>
-            )}
-            <div className="mt-3 flex items-center gap-2">
-                <input
-                    type="number"
-                    min="0"
-                    className="w-24 rounded-xl border border-[#dfe7de] px-3 py-2 text-sm"
-                    value={marks}
-                    onChange={(e) => setMarks(e.target.value)}
-                    aria-label={`Marks for ${submission.student_name}`}
-                />
-                <Button onClick={grade} disabled={saving || marks === ""}>
-                    {saving ? "Saving..." : "Save grade"}
-                </Button>
-            </div>
+        </div>
+    );
 
-            <PeerReviewsModal open={peerModalOpen} onClose={() => setPeerModalOpen(false)} submissionId={submission.id} />
+    const scoreCell = (
+        <div className="flex items-center gap-2">
+            <input
+                type="number"
+                min="0"
+                className="w-20 rounded-xl border border-[#dfe7de] px-3 py-1.5 text-sm"
+                value={marks}
+                onChange={(e) => setMarks(e.target.value)}
+                aria-label={`Marks for ${submission.student_name}`}
+            />
+            <Button onClick={grade} disabled={saving || marks === ""} className="px-3 py-1.5 text-xs">
+                {saving ? "Saving..." : "Save"}
+            </Button>
+            <button onClick={onOpenRubric} className="shrink-0 text-xs font-semibold text-[#52765b] hover:underline">
+                Rubric
+            </button>
+            <span
+                className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide ${
+                    graded ? "bg-[#eaf2e8] text-[#507456]" : "bg-amber-50 text-amber-700"
+                }`}
+            >
+                {graded ? "Graded" : "Not graded"}
+            </span>
+        </div>
+    );
+
+    const peerCell = hasPeerReviews ? (
+        <button onClick={onViewReviews} className="text-xs font-semibold text-[#6c7f6e] hover:underline">
+            View reviews ({submission.peer_reviews_submitted}/{submission.peer_reviews_assigned})
+            {submission.peer_avg_score != null ? ` · avg ${Number(submission.peer_avg_score).toFixed(1)}` : ""}
+        </button>
+    ) : (
+        <span className="text-xs text-[#8a948b]">—</span>
+    );
+
+    if (layout === "row") {
+        return (
+            <tr className="border-b border-[#f0f2ef] last:border-0 hover:bg-[#fafbf8]">
+                <td className="px-5 py-4 font-semibold text-[#344638]">{submission.student_name}</td>
+                <td className="max-w-[220px] px-5 py-4 text-sm">{submissionCell}</td>
+                <td className="px-5 py-4">{scoreCell}</td>
+                <td className="px-5 py-4 text-right">{peerCell}</td>
+            </tr>
+        );
+    }
+
+    return (
+        <div className="p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-[#344638]">{submission.student_name}</p>
+            </div>
+            <div className="mt-2 text-sm">{submissionCell}</div>
+            <div className="mt-3">{scoreCell}</div>
+            <div className="mt-2">{peerCell}</div>
         </div>
     );
 }
@@ -108,29 +191,99 @@ function PeerReviewsModal({ open, onClose, submissionId }) {
     }, [open, submissionId]);
 
     return (
-        <Modal open={open} onClose={onClose} title="Peer reviews" maxWidth="max-w-lg">
+        <Modal open={open} onClose={onClose} title="Peer Reviews" maxWidth="max-w-lg">
             {!reviews ? (
                 <p className="text-sm text-[#8a948b]">Loading...</p>
             ) : reviews.length === 0 ? (
                 <p className="text-sm text-[#8a948b]">No peer reviews yet.</p>
             ) : (
-                <ul className="space-y-3">
+                <ul className="space-y-2.5">
                     {reviews.map((review, i) => (
-                        <li key={review.id} className="rounded-xl bg-[#f8faf7] p-3">
-                            <p className="text-xs font-semibold text-[#344638]">
-                                Reviewer {i + 1} ({review.reviewer_name})
+                        <li key={review.id} className="flex items-center justify-between gap-3 rounded-xl bg-[#f8faf7] p-3">
+                            <p className="min-w-0 truncate text-sm font-semibold text-[#344638]">
+                                {review.reviewer_name || `Reviewer ${i + 1}`}
                             </p>
                             {review.submitted_at ? (
-                                <>
-                                    <p className="mt-1 text-sm font-semibold text-[#52765b]">Score: {review.score}</p>
-                                    {review.feedback && <p className="mt-1 text-sm text-[#60705f]">{review.feedback}</p>}
-                                </>
+                                <div className="flex shrink-0 items-center gap-3">
+                                    <span className="text-sm font-semibold text-[#52765b]">Score: {review.score}</span>
+                                    {review.feedback && <span className="max-w-[160px] truncate text-xs text-[#60705f]">{review.feedback}</span>}
+                                </div>
                             ) : (
-                                <p className="mt-1 text-xs text-amber-700">Not submitted yet</p>
+                                <span className="shrink-0 text-xs text-amber-700">Not submitted yet</span>
                             )}
                         </li>
                     ))}
                 </ul>
+            )}
+            <div className="mt-5 flex justify-end">
+                <Button type="button" variant="secondary" onClick={onClose}>
+                    Close
+                </Button>
+            </div>
+        </Modal>
+    );
+}
+
+function RubricGradeModal({ taskId, submission, onClose, onGraded }) {
+    const toast = useToast();
+    const open = Boolean(submission);
+    const [criteria, setCriteria] = useState(null);
+    const [scores, setScores] = useState({});
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        if (!submission) return;
+        tasksApi.getRubric(taskId).then(setCriteria).catch(() => setCriteria([]));
+    }, [submission, taskId]);
+
+    const total = Object.values(scores).reduce((sum, s) => sum + (Number(s) || 0), 0);
+
+    const save = async () => {
+        setSaving(true);
+        try {
+            const criterionScores = criteria.map((c) => ({ criterionId: c.id, score: Number(scores[c.id]) || 0 }));
+            await tasksApi.gradeSubmission(taskId, submission.id, total, criterionScores);
+            toast.success("Graded with rubric");
+            onGraded();
+        } catch (err) {
+            toast.error(apiErrorMessage(err));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Modal open={open} onClose={onClose} title={submission ? `Rubric grading - ${submission.student_name}` : "Rubric grading"} maxWidth="max-w-md">
+            {!criteria ? (
+                <p className="text-sm text-[#8a948b]">Loading...</p>
+            ) : criteria.length === 0 ? (
+                <p className="text-sm text-[#8a948b]">No rubric set up for this task yet - add one from the Tasks list first.</p>
+            ) : (
+                <>
+                    <div className="space-y-3">
+                        {criteria.map((c) => (
+                            <div key={c.id} className="flex items-center justify-between gap-3">
+                                <span className="text-sm text-[#344638]">
+                                    {c.label} <span className="text-xs text-[#8a948b]">(max {c.max_marks})</span>
+                                </span>
+                                <input
+                                    type="number"
+                                    min="0"
+                                    max={c.max_marks}
+                                    className="w-20 rounded-xl border border-[#dfe7de] px-3 py-1.5 text-sm"
+                                    value={scores[c.id] ?? ""}
+                                    onChange={(e) => setScores((s) => ({ ...s, [c.id]: e.target.value }))}
+                                />
+                            </div>
+                        ))}
+                    </div>
+                    <div className="mt-4 flex items-center justify-between border-t border-[#f0f2ef] pt-3">
+                        <span className="text-sm font-semibold text-[#344638]">Total: {total}</span>
+                        <Button onClick={save} disabled={saving}>
+                            {saving ? "Saving..." : "Save grade"}
+                        </Button>
+                    </div>
+                </>
             )}
         </Modal>
     );

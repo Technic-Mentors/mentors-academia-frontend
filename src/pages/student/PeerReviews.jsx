@@ -6,6 +6,7 @@ import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedbac
 import Pagination from "../../components/Pagination.jsx";
 import PageHeader from "../../components/PageHeader.jsx";
 import { courseGradient } from "../../utils/courseThumbnail.js";
+import Icon from "../../components/Icon.jsx";
 
 export default function PeerReviews() {
     const [status, setStatus] = useState("pending");
@@ -35,7 +36,7 @@ export default function PeerReviews() {
                     </p>
                 </div>
                 <div className="mx-auto shrink-0 rounded-2xl bg-white/90 px-6 py-4 text-center shadow-sm md:mx-0">
-                    <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-[#eaf2e8] text-lg text-[#355f40]">📝</span>
+                    <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-[#eaf2e8] text-[#355f40]"><Icon name="quiz" className="h-5 w-5" /></span>
                     <p className="mt-2 text-2xl font-bold text-[#1f2e22]">{pagination?.totalRecords ?? data.length}</p>
                     <p className="text-xs font-medium text-[#6b7a6d]">{status === "pending" ? "Assigned to You" : "Completed"}</p>
                 </div>
@@ -64,8 +65,8 @@ export default function PeerReviews() {
             ) : (
                 <>
                 <div className="mb-4 flex items-center gap-2.5">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#eaf2e8] text-sm text-[#355f40]">
-                        {status === "pending" ? "📝" : "✅"}
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#eaf2e8] text-[#355f40]">
+                        <Icon name={status === "pending" ? "quiz" : "checkCircle"} className="h-4 w-4" />
                     </span>
                     <h3 className="text-sm font-bold text-[#1f2e22]">{status === "pending" ? "To Review" : "Reviewed"}</h3>
                 </div>
@@ -103,8 +104,8 @@ function ReviewCard({ review, readOnly, onSubmitted }) {
     return (
         <div className="rounded-2xl border border-[#e7ece5] bg-white p-5">
             <div className="flex flex-wrap items-start gap-3">
-                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br text-sm text-white ${courseGradient(review.id)}`}>
-                    📄
+                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gradient-to-br text-white ${courseGradient(review.id)}`}>
+                    <Icon name="document" className="h-4 w-4" />
                 </span>
                 <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-2">

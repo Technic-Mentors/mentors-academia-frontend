@@ -5,12 +5,36 @@ import * as instructorsApi from "../../api/instructors.js";
 import * as usersApi from "../../api/users.js";
 import * as contactApi from "../../api/contact.js";
 import * as platformApi from "../../api/platform.js";
+import { apiErrorMessage } from "../../api/client.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import StatCard from "../../components/StatCard.jsx";
 import MiniCalendar from "../../components/MiniCalendar.jsx";
-import { LoadingSpinner } from "../../components/Feedback.jsx";
+import DateRangeFilter from "../../components/DateRangeFilter.jsx";
+import TrendChart, { BarChart } from "../../components/TrendChart.jsx";
+import { LoadingSpinner, ErrorState } from "../../components/Feedback.jsx";
+import Icon from "../../components/Icon.jsx";
 
 const ACTIVITY_DISPLAY_LIMIT = 8;
+
+const STATUS_COLOR = {
+    published: "#059669",
+    pending_review: "#f59e0b",
+    rejected: "#f43f5e",
+    draft: "#94a3b8",
+    archived: "#94a3b8"
+};
+
+const STATUS_LABEL = {
+    published: "Published",
+    pending_review: "Pending review",
+    rejected: "Rejected",
+    draft: "Draft",
+    archived: "Archived"
+};
+
+function formatDay(day) {
+    return new Date(day).toLocaleDateString(undefined, { day: "2-digit", month: "short" });
+}
 
 export default function Overview() {
     const { user } = useAuth();
@@ -19,6 +43,21 @@ export default function Overview() {
     const [pendingInstructors, setPendingInstructors] = useState([]);
     const [activity, setActivity] = useState([]);
     const [activityFilter, setActivityFilter] = useState("All");
+    const [analyticsRange, setAnalyticsRange] = useState({ dateFrom: undefined, dateTo: undefined });
+    const [analytics, setAnalytics] = useState(null);
+    const [analyticsError, setAnalyticsError] = useState("");
+
+    const loadAnalytics = () => {
+        setAnalyticsError("");
+        platformApi
+            .getAnalyticsTrends(analyticsRange)
+            .then(setAnalytics)
+            .catch((err) => setAnalyticsError(apiErrorMessage(err)));
+    };
+
+    useEffect(loadAnalytics, [analyticsRange]);
+
+    const setAnalyticsFilter = (key, value) => setAnalyticsRange((r) => ({ ...r, [key]: value }));
 
     useEffect(() => {
         Promise.all([
@@ -52,20 +91,21 @@ export default function Overview() {
 
     return (
         <div>
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="fade-up relative mb-4 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
                 <div>
-                    <h1 className="text-lg font-bold text-[#1f2b47]">Welcome back, {user?.name} 👋</h1>
-                    <p className="text-xs text-[#8a94a6]">Here's what's happening with your academy today.</p>
+                    <h1 className="text-lg font-bold text-[#1f2b47]">Welcome back, {user?.name}</h1>
+                    <p className="mt-0.5 text-xs text-[#6b7589]">Manage your platform, track progress and grow your academy.</p>
                 </div>
+                <img src="/assets/admin/admin-overview.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                <StatCard label="Published courses" value={stats.publishedCourses} icon="📘" color="blue" to="/admin/course-review" />
-                <StatCard label="Total users" value={stats.totalUsers} icon="👥" color="teal" to="/admin/users" />
+                <StatCard label="Published courses" value={stats.publishedCourses} icon={<Icon name="book" />} color="blue" to="/admin/course-review" />
+                <StatCard label="Total users" value={stats.totalUsers} icon={<Icon name="users" />} color="teal" to="/admin/users" />
                 <StatCard
                     label="Awaiting review"
                     value={stats.pendingCourses}
-                    icon="⏳"
+                    icon={<Icon name="clock" />}
                     color="purple"
                     subtext={stats.pendingCourses > 0 ? "waiting on you" : undefined}
                     to="/admin/course-review"
@@ -73,7 +113,7 @@ export default function Overview() {
                 <StatCard
                     label="Instructor applications"
                     value={stats.pendingInstructors}
-                    icon="🎓"
+                    icon={<Icon name="graduationCap" />}
                     color="orange"
                     subtext={stats.pendingInstructors > 0 ? "waiting on you" : undefined}
                     to="/admin/instructor-applications"
@@ -81,7 +121,7 @@ export default function Overview() {
                 <StatCard
                     label="Unread messages"
                     value={stats.unreadMessages}
-                    icon="✉️"
+                    icon={<Icon name="mail" />}
                     color="green"
                     subtext={stats.unreadMessages > 0 ? "waiting on you" : undefined}
                     to="/admin/contact-messages"
@@ -92,7 +132,7 @@ export default function Overview() {
                 <Panel
                     title="Courses pending review"
                     to="/admin/course-review"
-                    emptyIcon="🔍"
+                    emptyIcon={<Icon name="search" />}
                     emptyTitle="Nothing waiting for review"
                     emptySubtitle="All courses are up to date!"
                 >
@@ -104,7 +144,7 @@ export default function Overview() {
                 <Panel
                     title="Instructor applications"
                     to="/admin/instructor-applications"
-                    emptyIcon="🎓"
+                    emptyIcon={<Icon name="graduationCap" />}
                     emptyTitle="No pending applications"
                     emptySubtitle="You're all caught up!"
                 >
@@ -151,9 +191,7 @@ export default function Overview() {
                 </div>
 
                 <div className="relative overflow-hidden rounded-xl bg-[#1f2b47] p-4 text-white">
-                    <span className="absolute -bottom-5 -right-3 text-6xl opacity-10" aria-hidden="true">
-                        🎓
-                    </span>
+                    <img src="/assets/admin/grow-your-academy-rocket.png" alt="" className="absolute -bottom-2 -right-2 h-24 w-auto opacity-90" aria-hidden="true" />
                     <h3 className="relative text-sm font-semibold">Grow Your Academy</h3>
                     <p className="relative mt-1 max-w-xs text-xs text-[#b9c3dc]">Manage courses, instructors and students all in one place.</p>
                     <Link
@@ -163,6 +201,49 @@ export default function Overview() {
                         Get Started →
                     </Link>
                 </div>
+            </div>
+
+            <div className="mt-5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="text-sm font-bold uppercase tracking-wide text-[#8a94a6]">Analytics</h2>
+                    <DateRangeFilter dateFrom={analyticsRange.dateFrom} dateTo={analyticsRange.dateTo} onChange={setAnalyticsFilter} />
+                </div>
+
+                {analyticsError ? (
+                    <ErrorState message={analyticsError} onRetry={loadAnalytics} />
+                ) : !analytics ? (
+                    <LoadingSpinner />
+                ) : (
+                    <div className="grid gap-4 lg:grid-cols-2">
+                        <div className="rounded-2xl border border-[#e9ebf1] bg-white p-5">
+                            <h3 className="mb-3 text-sm font-semibold text-[#1f2b47]">Enrollments</h3>
+                            <TrendChart data={analytics.enrollmentTrend.map((d) => ({ ...d, day: formatDay(d.day) }))} xKey="day" yKey="count" color="#2541a8" />
+                        </div>
+                        <div className="rounded-2xl border border-[#e9ebf1] bg-white p-5">
+                            <h3 className="mb-3 text-sm font-semibold text-[#1f2b47]">Revenue</h3>
+                            <TrendChart
+                                data={analytics.revenueTrend.map((d) => ({ ...d, day: formatDay(d.day) }))}
+                                xKey="day"
+                                yKey="revenue"
+                                color="#F69133"
+                                formatValue={(v) => `Rs. ${Number(v).toLocaleString()}`}
+                            />
+                        </div>
+                        <div className="rounded-2xl border border-[#e9ebf1] bg-white p-5">
+                            <h3 className="mb-3 text-sm font-semibold text-[#1f2b47]">Courses by status</h3>
+                            <BarChart
+                                data={analytics.statusBreakdown.map((d) => ({ ...d, label: STATUS_LABEL[d.status] || d.status }))}
+                                labelKey="label"
+                                valueKey="count"
+                                colorFor={(d) => STATUS_COLOR[d.status] || "#94a3b8"}
+                            />
+                        </div>
+                        <div className="rounded-2xl border border-[#e9ebf1] bg-white p-5">
+                            <h3 className="mb-3 text-sm font-semibold text-[#1f2b47]">Top courses by students</h3>
+                            <BarChart data={analytics.topCourses} labelKey="title" valueKey="student_count" colorFor={() => "#2541a8"} />
+                        </div>
+                    </div>
+                )}
             </div>
         </div>
     );

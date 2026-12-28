@@ -7,7 +7,7 @@ import Button from "../../components/Button.jsx";
 import Modal from "../../components/Modal.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
-import FormField, { inputClass } from "../../components/FormField.jsx";
+import FormField, { adminInputClass, AdminUploadBox } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 
 export default function AdminCategories() {
@@ -55,11 +55,15 @@ export default function AdminCategories() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Categories" }]} />
-            <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+            <div className="fade-up relative mb-5 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
                 <div>
                     <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Categories</h2>
                     <p className="mt-1 text-sm text-[#6b7589]">Create and maintain the topics used across the course catalogue.</p>
                 </div>
+                <img src="/assets/admin/categories.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
+            </div>
+
+            <div className="mb-5 flex justify-end">
                 <Button tone="admin" onClick={() => setFormTarget({})}>
                     + Add category
                 </Button>
@@ -73,7 +77,7 @@ export default function AdminCategories() {
 
             <div className="mb-4">
                 <input
-                    className={`${inputClass} max-w-xs`}
+                    className={`${adminInputClass} max-w-xs`}
                     placeholder="Search categories..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
@@ -220,18 +224,13 @@ function CategoryFormModal({ target, onClose, onSaved }) {
             <form onSubmit={submit}>
                 {error && <p className="mb-4 text-sm font-medium text-rose-600">{error}</p>}
                 <FormField label="Category name">
-                    <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} autoFocus />
+                    <input className={adminInputClass} placeholder="Category Name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={100} autoFocus />
                 </FormField>
                 <FormField label="Description (optional)">
-                    <textarea className={inputClass} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} />
+                    <textarea className={adminInputClass} placeholder="Description" rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} />
                 </FormField>
                 <FormField label="Image (optional)">
-                    <div className="flex items-center gap-3">
-                        <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#eef1f8] text-sm font-semibold text-[#4a5a85]">
-                            {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : <span>—</span>}
-                        </div>
-                        <input type="file" accept="image/*" onChange={(e) => setImage(e.target.files?.[0] || null)} />
-                    </div>
+                    <AdminUploadBox preview={preview} onChange={(e) => setImage(e.target.files?.[0] || null)} />
                 </FormField>
                 <div className="mt-6 flex justify-end gap-2">
                     <Button tone="admin" type="button" variant="secondary" onClick={onClose} disabled={saving}>

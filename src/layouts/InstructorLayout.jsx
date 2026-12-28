@@ -2,7 +2,14 @@ import DashboardLayout from "./DashboardLayout.jsx";
 
 const links = [
     { to: "/instructor", label: "My courses", end: true },
-    { to: "/instructor/courses/new", label: "New course" },
+    {
+        label: "Workspace",
+        items: [
+            { to: "/instructor/courses/new", label: "New course" },
+            { to: "/instructor/earnings", label: "Earnings" },
+            { to: "/instructor/messages", label: "Messages" }
+        ]
+    },
     { to: "/instructor/profile", label: "Profile" }
 ];
 

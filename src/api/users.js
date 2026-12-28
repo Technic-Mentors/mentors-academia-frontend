@@ -31,3 +31,22 @@ export const listUsers = (params) =>
             if (!isOffline(err)) throw err;
             return demoStore.demoListUsers();
         });
+
+// Both super-admin-only on the backend - see users.routes.js.
+export const changeUserRole = (id, role) =>
+    api
+        .patch(`/users/${id}/role`, { role })
+        .then((r) => r.data.data.user)
+        .catch((err) => {
+            if (!isOffline(err)) throw err;
+            return demoStore.demoChangeUserRole(id, role);
+        });
+
+export const deleteUserAccount = (id) =>
+    api
+        .delete(`/users/${id}`)
+        .then((r) => r.data)
+        .catch((err) => {
+            if (!isOffline(err)) throw err;
+            return demoStore.demoDeleteUserAccount(id);
+        });

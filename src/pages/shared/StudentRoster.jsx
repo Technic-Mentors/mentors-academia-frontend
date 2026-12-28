@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { useParams, useOutletContext } from "react-router-dom";
+import { useParams, useOutletContext, useNavigate } from "react-router-dom";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
 import * as enrollmentsApi from "../../api/enrollments.js";
+import * as messagingApi from "../../api/messaging.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
@@ -11,13 +12,15 @@ import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import PromptDialog from "../../components/PromptDialog.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import Modal from "../../components/Modal.jsx";
+import Icon from "../../components/Icon.jsx";
 
 const STATUS_TONE = {
     pending: "warning",
     approved: "success",
     completed: "success",
     rejected: "danger",
-    cancelled: "neutral"
+    cancelled: "neutral",
+    waitlisted: "warning"
 };
 
 const STATUS_LABEL = {
@@ -25,7 +28,8 @@ const STATUS_LABEL = {
     approved: "In progress",
     completed: "Completed",
     rejected: "Rejected",
-    cancelled: "Cancelled"
+    cancelled: "Cancelled",
+    waitlisted: "Waitlisted"
 };
 
 /**
@@ -37,6 +41,7 @@ const STATUS_LABEL = {
  */
 export default function StudentRoster({ tone = "default", breadcrumbs }) {
     const toast = useToast();
+    const navigate = useNavigate();
     const routeParams = useParams();
     const outlet = useOutletContext();
     const courseId = outlet?.course?.id ?? routeParams.courseId;
@@ -62,6 +67,15 @@ export default function StudentRoster({ tone = "default", breadcrumbs }) {
         try {
             await enrollmentsApi.approveEnrollment(id);
             refetch();
+        } catch (err) {
+            toast.error(apiErrorMessage(err));
+        }
+    };
+
+    const message = async (studentId) => {
+        try {
+            const conversation = await messagingApi.startConversation(courseId, studentId);
+            navigate(`/${tone === "admin" ? "admin" : "instructor"}/messages?conversation=${conversation.id}`);
         } catch (err) {
             toast.error(apiErrorMessage(err));
         }
@@ -126,6 +140,15 @@ export default function StudentRoster({ tone = "default", breadcrumbs }) {
                                 </div>
                                 <div className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
                                     <Pill tone={STATUS_TONE[enrollment.status]}>{STATUS_LABEL[enrollment.status] || enrollment.status}</Pill>
+                                    {["approved", "completed"].includes(enrollment.status) && (
+                                        <button
+                                            onClick={() => message(enrollment.student_id)}
+                                            title="Message this student"
+                                            className="grid h-7 w-7 place-items-center rounded-full text-[#8a948b] hover:bg-[#f5f6f8]"
+                                        >
+                                            <Icon name="chatBubble" className="h-3.5 w-3.5" />
+                                        </button>
+                                    )}
                                     {enrollment.status === "pending" && (
                                         <ActionMenu tone={tone}>
                                             <ActionMenuItem onClick={() => approve(enrollment.id)}>Approve</ActionMenuItem>
@@ -209,7 +232,11 @@ export default function StudentRoster({ tone = "default", breadcrumbs }) {
                                             </span>
                                             <span className={`min-w-0 flex-1 truncate ${lesson.status === "completed" ? "text-[#344638]" : "text-[#8a948b]"}`}>
                                                 {lesson.title}
-                                                {lesson.has_quiz && <span className="ml-1.5 text-xs" title="Has a quiz">📝</span>}
+                                                {lesson.has_quiz && (
+                                                    <span className="ml-1.5" title="Has a quiz">
+                                                        <Icon name="quiz" className="inline h-3 w-3 text-[#8a94a6]" />
+                                                    </span>
+                                                )}
                                             </span>
                                             {lesson.completed_at && (
                                                 <span className="shrink-0 text-xs text-[#8a948b]">{new Date(lesson.completed_at).toLocaleDateString()}</span>

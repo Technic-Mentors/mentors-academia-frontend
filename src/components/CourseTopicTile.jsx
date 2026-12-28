@@ -1,4 +1,5 @@
 import { topicThumbnail, courseGradient } from "../utils/courseThumbnail.js";
+import Icon from "./Icon.jsx";
 
 /**
  * A flat, logo-style thumbnail tile for a course (solid brand color + a
@@ -43,8 +44,8 @@ export default function CourseTopicTile({ course, className = "" }) {
     }
 
     return (
-        <div className={`grid place-items-center bg-gradient-to-br text-3xl ${courseGradient(course?.id)} ${className}`}>
-            <span className="opacity-90">📚</span>
+        <div className={`grid place-items-center bg-gradient-to-br ${courseGradient(course?.id)} ${className}`}>
+            <Icon name="book" className="h-8 w-8 opacity-90" />
         </div>
     );
 }

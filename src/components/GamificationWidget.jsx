@@ -114,6 +114,38 @@ export default function GamificationWidget() {
                     </div>
                 )}
             </div>
+
+            {stats.missions?.length > 0 && (
+                <div className="rounded-2xl bg-[#1f3b2b] p-5 text-white sm:col-span-2">
+                    <div className="flex items-center justify-between">
+                        <p className="flex items-center gap-1.5 text-sm font-bold">🎯 Missions & Challenges</p>
+                        <span className="text-xs font-semibold text-[#9db8a4]">{stats.points} points earned</span>
+                    </div>
+                    <div className="mt-4 grid gap-3 sm:grid-cols-3">
+                        {stats.missions.map((mission) => {
+                            const pct = Math.min(100, Math.round((mission.progress / mission.goal) * 100));
+                            return (
+                                <div key={mission.key} className={`rounded-xl p-3 ${mission.completed ? "bg-white/15" : "bg-white/5"}`}>
+                                    <div className="flex items-center justify-between gap-2">
+                                        <span className="text-lg">{mission.icon}</span>
+                                        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-[#9db8a4]">
+                                            {mission.period}
+                                        </span>
+                                    </div>
+                                    <p className="mt-1.5 text-xs font-semibold text-white">{mission.title}</p>
+                                    <p className="mt-0.5 truncate text-[10px] text-[#cfe3d1]">{mission.description}</p>
+                                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                                        <div className="h-full rounded-full bg-[#9ab59b] transition-all duration-500" style={{ width: `${pct}%` }} />
+                                    </div>
+                                    <p className="mt-1 text-[10px] font-medium text-[#9db8a4]">
+                                        {mission.completed ? `✓ Done · +${mission.points} pts` : `${mission.progress}/${mission.goal} · +${mission.points} pts`}
+                                    </p>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
         </div>
     );
 }

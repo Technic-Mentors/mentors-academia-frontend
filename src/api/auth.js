@@ -33,6 +33,7 @@ export const refresh = () =>
         });
 
 export const verifyEmail = (token) => api.post("/auth/verify-email", { token }).then((r) => r.data);
+export const resendVerification = (email) => api.post("/auth/resend-verification", { email }).then((r) => r.data);
 export const forgotPassword = (email) => api.post("/auth/forgot-password", { email }).then((r) => r.data);
 export const resetPassword = (payload) => api.post("/auth/reset-password", payload).then((r) => r.data);
 

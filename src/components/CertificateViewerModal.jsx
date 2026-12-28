@@ -9,7 +9,7 @@ import StaticCertificate from "./StaticCertificate.jsx";
  * certificate design is shown instead, so there's always a real certificate
  * to look at rather than a browser error page.
  */
-export default function CertificateViewerModal({ open, onClose, title, pdfUrl, downloadName }) {
+export default function CertificateViewerModal({ open, onClose, title, pdfUrl, downloadName, tone = "default" }) {
     const [unreachable, setUnreachable] = useState(false);
 
     useEffect(() => {
@@ -51,9 +51,11 @@ export default function CertificateViewerModal({ open, onClose, title, pdfUrl, d
                             download={downloadName}
                             target="_blank"
                             rel="noreferrer"
-                            className="inline-flex items-center gap-2 rounded-full bg-[#1e3932] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#294b41]"
+                            className={`inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold text-white transition ${
+                                tone === "admin" ? "bg-[#2541a8] hover:bg-[#1c3488]" : "bg-[#1e3932] hover:bg-[#294b41]"
+                            }`}
                         >
-                            Download ↗
+                            {tone === "admin" ? "Download Certificate" : "Download"} ↗
                         </a>
                     </div>
                 </>

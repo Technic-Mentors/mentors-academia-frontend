@@ -14,7 +14,7 @@ import DateRangeFilter from "../../components/DateRangeFilter.jsx";
 import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
 import Pill from "../../components/Pill.jsx";
 
-const STATUS_TONE = { pending: "warning", approved: "success", rejected: "danger" };
+const STATUS_TONE = { pending: "warning", approved: "success", rejected: "danger", refunded: "neutral" };
 
 export default function Payments() {
     const toast = useToast();
@@ -56,17 +56,19 @@ export default function Payments() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Payments" }]} />
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="fade-up relative mb-4 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
                 <div>
-                    <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Payments</h2>
-                    <p className="mt-1 text-sm text-[#6b7589]">Every payment proof students have uploaded for paid courses.</p>
+                    <h2 className="text-lg font-bold text-[#1f2b47]">Payments</h2>
+                    <p className="mt-0.5 text-xs text-[#6b7589]">Every payment proof students have uploaded for paid courses.</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-3">
-                    <Link to="/admin/payment-settings" className="text-sm font-semibold text-[#F69133] hover:text-[#e07f22]">
-                        Payment settings →
-                    </Link>
-                    <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
-                </div>
+                <img src="/assets/admin/payments.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
+            </div>
+
+            <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
+                <Link to="/admin/payment-settings" className="text-sm font-semibold text-[#F69133] hover:text-[#e07f22]">
+                    Payment settings →
+                </Link>
+                <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
             </div>
 
             <div className="mb-4">
@@ -84,6 +86,7 @@ export default function Payments() {
                                 <option value="pending">Pending</option>
                                 <option value="approved">Approved</option>
                                 <option value="rejected">Rejected</option>
+                                <option value="refunded">Refunded</option>
                             </select>
                             <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
                         </>
@@ -167,9 +170,22 @@ export default function Payments() {
                 label="Reason for rejecting this payment"
             />
 
-            <Modal open={Boolean(proofPreview)} onClose={() => setProofPreview(null)} title="Payment proof" maxWidth="max-w-2xl">
+            <Modal open={Boolean(proofPreview)} onClose={() => setProofPreview(null)} title="View Proof" maxWidth="max-w-2xl">
                 {proofPreview && (
-                    <img src={proofPreview.payment_proof_url} alt="Payment proof" className="w-full rounded-xl border border-[#e9ebf1] object-contain" />
+                    <>
+                        <img src={proofPreview.payment_proof_url} alt="Payment proof" className="w-full rounded-xl border border-[#e9ebf1] object-contain" />
+                        <div className="mt-4 flex justify-center">
+                            <a
+                                href={proofPreview.payment_proof_url}
+                                download
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-2 rounded-full bg-[#2541a8] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1c3488]"
+                            >
+                                ⬇ Download
+                            </a>
+                        </div>
+                    </>
                 )}
             </Modal>
         </div>

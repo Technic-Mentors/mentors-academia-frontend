@@ -4,7 +4,7 @@ import { apiErrorMessage } from "../../api/client.js";
 import { LoadingSpinner, ErrorState } from "../../components/Feedback.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import Button from "../../components/Button.jsx";
-import FormField, { inputClass } from "../../components/FormField.jsx";
+import FormField, { adminInputClass } from "../../components/FormField.jsx";
 import CertificateViewerModal from "../../components/CertificateViewerModal.jsx";
 
 export default function CertificateSettings() {
@@ -101,10 +101,10 @@ export default function CertificateSettings() {
 
             <form onSubmit={submit} className="rounded-2xl border border-[#e9ebf1] bg-white p-5 sm:p-6">
                 <FormField label="Signer name">
-                    <input className={inputClass} value={signerName} onChange={(e) => setSignerName(e.target.value)} maxLength={150} required />
+                    <input className={adminInputClass} value={signerName} onChange={(e) => setSignerName(e.target.value)} maxLength={150} required />
                 </FormField>
                 <FormField label="Signer title">
-                    <input className={inputClass} value={signerTitle} onChange={(e) => setSignerTitle(e.target.value)} maxLength={150} required />
+                    <input className={adminInputClass} value={signerTitle} onChange={(e) => setSignerTitle(e.target.value)} maxLength={150} required />
                 </FormField>
                 <FormField label="Signature image (optional)">
                     <div className="flex items-center gap-4">

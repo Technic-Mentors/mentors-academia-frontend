@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
 import * as paymentsApi from "../../api/payments.js";
 import { apiErrorMessage } from "../../api/client.js";
+import { useAuth } from "../../context/AuthContext.jsx";
 import { LoadingSpinner, ErrorState } from "../../components/Feedback.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import Button from "../../components/Button.jsx";
-import FormField, { inputClass } from "../../components/FormField.jsx";
+import FormField, { adminInputClass } from "../../components/FormField.jsx";
 
 export default function PaymentSettings() {
+    const { user } = useAuth();
+    const isSuperAdmin = user?.role === "super_admin";
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [bankDetails, setBankDetails] = useState("");
@@ -75,14 +78,20 @@ export default function PaymentSettings() {
                 </div>
             )}
             {saved && <p className="mb-4 rounded-xl bg-[#fdf1e4] px-4 py-2.5 text-sm font-medium text-[#c06a16]">Saved — new payments will show these details.</p>}
+            {!isSuperAdmin && (
+                <p className="mb-4 rounded-xl bg-[#fdf1e4] px-4 py-2.5 text-sm font-medium text-[#c06a16]">
+                    Only a super admin can edit payment settings - you can still view them below.
+                </p>
+            )}
 
             <form onSubmit={submit} className="rounded-2xl border border-[#e9ebf1] bg-white p-5 sm:p-6">
                 <FormField label="Bank details">
                     <textarea
-                        className={inputClass}
+                        className={adminInputClass}
                         rows={5}
                         value={bankDetails}
                         onChange={(e) => setBankDetails(e.target.value)}
+                        disabled={!isSuperAdmin}
                         placeholder={"Account title: Mentors Academia\nBank: Example Bank\nAccount number: 0000-0000-0000\nIBAN: PK00EXAM0000000000000000"}
                     />
                 </FormField>
@@ -95,15 +104,17 @@ export default function PaymentSettings() {
                                 <span className="text-xs text-[#9aa5b1]">No image</span>
                             )}
                         </div>
-                        <input type="file" accept="image/*" onChange={(e) => setQr(e.target.files?.[0] || null)} />
+                        <input type="file" accept="image/*" disabled={!isSuperAdmin} onChange={(e) => setQr(e.target.files?.[0] || null)} />
                     </div>
                 </FormField>
 
-                <div className="mt-6 flex justify-end">
-                    <Button tone="admin" type="submit" disabled={saving}>
-                        {saving ? "Saving..." : "Save"}
-                    </Button>
-                </div>
+                {isSuperAdmin && (
+                    <div className="mt-6 flex justify-end">
+                        <Button tone="admin" type="submit" disabled={saving}>
+                            {saving ? "Saving..." : "Save"}
+                        </Button>
+                    </div>
+                )}
             </form>
         </div>
     );

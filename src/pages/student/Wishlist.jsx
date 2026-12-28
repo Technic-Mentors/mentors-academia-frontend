@@ -7,6 +7,7 @@ import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedbac
 import Pagination from "../../components/Pagination.jsx";
 import PageHeader from "../../components/PageHeader.jsx";
 import { courseGradient, topicThumbnail } from "../../utils/courseThumbnail.js";
+import Icon from "../../components/Icon.jsx";
 
 export default function Wishlist() {
     const { data, pagination, isLoading, error, setPage, setLimit, refetch } = usePaginatedList(wishlistApi.listMyWishlist, {});
@@ -42,7 +43,7 @@ export default function Wishlist() {
                     </p>
                 </div>
                 <div className="mx-auto shrink-0 rounded-2xl bg-white/90 px-6 py-4 text-center shadow-sm md:mx-0">
-                    <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-[#eaf2e8] text-lg text-rose-500">♥</span>
+                    <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-[#eaf2e8] text-rose-500"><Icon name="heart" className="h-5 w-5" /></span>
                     <p className="mt-2 text-2xl font-bold text-[#1f2e22]">{pagination?.totalRecords ?? data.length}</p>
                     <p className="text-xs font-medium text-[#6b7a6d]">Saved Courses</p>
                 </div>
@@ -53,7 +54,7 @@ export default function Wishlist() {
             ) : (
                 <>
                 <div className="mb-4 flex items-center gap-2.5">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#eaf2e8] text-sm text-[#355f40]">📚</span>
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#eaf2e8] text-[#355f40]"><Icon name="book" className="h-4 w-4" /></span>
                     <h3 className="text-sm font-bold text-[#1f2e22]">Saved for Later</h3>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -67,8 +68,8 @@ export default function Wishlist() {
                                 ) : topicSrc ? (
                                     <img src={topicSrc} alt="" className="h-full w-full object-cover" />
                                 ) : (
-                                    <div className={`grid h-full w-full place-items-center bg-gradient-to-br text-3xl ${courseGradient(course.id)}`}>
-                                        <span className="opacity-90">📚</span>
+                                    <div className={`grid h-full w-full place-items-center bg-gradient-to-br ${courseGradient(course.id)}`}>
+                                        <Icon name="book" className="h-8 w-8 opacity-90" />
                                     </div>
                                 )}
                             </Link>
@@ -85,9 +86,10 @@ export default function Wishlist() {
                                     )}
                                     <button
                                         onClick={() => remove(course.id)}
-                                        className="rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-100"
+                                        className="flex items-center gap-1 rounded-full bg-rose-50 px-3 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-100"
                                     >
-                                        Remove 🗑
+                                        Remove
+                                        <Icon name="trash" className="h-3 w-3" />
                                     </button>
                                 </div>
                             </div>

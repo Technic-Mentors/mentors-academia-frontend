@@ -1,12 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
-import { listMyCourses } from "../../api/courses.js";
+import { listMyCourses, getMyCourseStats } from "../../api/courses.js";
 import Pagination from "../../components/Pagination.jsx";
 import Pill from "../../components/Pill.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Button from "../../components/Button.jsx";
 import StatCard from "../../components/StatCard.jsx";
+import CourseTopicTile from "../../components/CourseTopicTile.jsx";
+import Icon from "../../components/Icon.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
 import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
 
@@ -28,19 +30,7 @@ export default function InstructorMyCourses() {
     );
 
     useEffect(() => {
-        Promise.all([
-            listMyCourses({ limit: 1 }),
-            listMyCourses({ limit: 1, status: "published" }),
-            listMyCourses({ limit: 1, status: "pending_review" }),
-            listMyCourses({ limit: 1, status: "draft" })
-        ]).then(([total, published, pending, draft]) => {
-            setStats({
-                total: total.pagination.totalRecords,
-                published: published.pagination.totalRecords,
-                pending: pending.pagination.totalRecords,
-                draft: draft.pagination.totalRecords
-            });
-        });
+        getMyCourseStats().then(setStats);
     }, []);
 
     useEffect(() => {
@@ -51,12 +41,23 @@ export default function InstructorMyCourses() {
 
     return (
         <div>
+            <div className="fade-up relative mb-5 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e7ece5] bg-gradient-to-br from-[#eef6ef] to-[#dff0e1] px-5 py-4 sm:px-7 sm:py-5">
+                <div className="min-w-0">
+                    <h2 className="text-2xl font-semibold tracking-tight text-[#26392e]">Manage Your Courses</h2>
+                    <p className="mt-1 text-sm text-[#52664f]">Create, update and track your courses with ease.</p>
+                    <Link to="/instructor/courses/new" className="mt-4 inline-block">
+                        <Button>+ Create New Course</Button>
+                    </Link>
+                </div>
+                <img src="/assets/illustrations/become-an-instructor.png" alt="" className="hidden h-32 w-auto shrink-0 object-contain sm:block" />
+            </div>
+
             {stats && (
-                <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <StatCard
                         label="Total courses"
                         value={stats.total}
-                        icon="📚"
+                        icon={<Icon name="book" />}
                         color="blue"
                         active={!params.status}
                         onClick={() => {
@@ -67,7 +68,7 @@ export default function InstructorMyCourses() {
                     <StatCard
                         label="Published"
                         value={stats.published}
-                        icon="✅"
+                        icon={<Icon name="checkCircle" />}
                         color="green"
                         active={params.status === "published"}
                         onClick={() => {
@@ -77,10 +78,10 @@ export default function InstructorMyCourses() {
                     />
                     <StatCard
                         label="Pending review"
-                        value={stats.pending}
-                        icon="⏳"
+                        value={stats.pendingReview}
+                        icon={<Icon name="clock" />}
                         color="purple"
-                        subtext={stats.pending > 0 ? "waiting on admin" : undefined}
+                        subtext={stats.pendingReview > 0 ? "waiting on admin" : undefined}
                         active={params.status === "pending_review"}
                         onClick={() => {
                             setFilter("status", "pending_review");
@@ -88,20 +89,16 @@ export default function InstructorMyCourses() {
                         }}
                     />
                     <StatCard
-                        label="Drafts"
-                        value={stats.draft}
-                        icon="📝"
+                        label="Total students"
+                        value={stats.totalStudents}
+                        icon={<Icon name="graduationCap" />}
                         color="orange"
-                        active={params.status === "draft"}
-                        onClick={() => {
-                            setFilter("status", "draft");
-                            setFiltersOpen(true);
-                        }}
+                        onClick={() => document.getElementById("your-courses")?.scrollIntoView({ behavior: "smooth" })}
                     />
                 </div>
             )}
 
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div id="your-courses" className="mb-4 flex flex-wrap items-center justify-between gap-3 scroll-mt-6">
                 <div>
                     <p className="text-xs font-bold uppercase tracking-[.18em] text-[#71927b]">Your courses</p>
                     <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#26392e]">My courses</h2>
@@ -115,9 +112,6 @@ export default function InstructorMyCourses() {
                         onChange={(e) => setSearch(e.target.value)}
                         aria-label="Search my courses"
                     />
-                    <Link to="/instructor/courses/new">
-                        <Button>+ New course</Button>
-                    </Link>
                     <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
                 </div>
             </div>
@@ -151,24 +145,37 @@ export default function InstructorMyCourses() {
             {!isLoading && !error && data.length === 0 && <EmptyState title="No courses found" subtitle="Try another search or create your first course." />}
 
             {!isLoading && !error && data.length > 0 && (
-                <div className="overflow-hidden rounded-xl border border-[#e7ece5] bg-white">
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                     {data.map((course) => (
                         <Link
                             key={course.id}
                             to={`/instructor/courses/${course.slug}`}
-                            className="flex items-center justify-between gap-3 border-b border-[#f0f2ef] p-4 last:border-0 hover:bg-[#fafbf8] sm:p-5"
+                            className="block overflow-hidden rounded-2xl border border-[#e7ece5] bg-white transition hover:-translate-y-0.5 hover:border-[#c7d6c6] hover:shadow-md hover:shadow-[#1f2e22]/5"
                         >
-                            <div className="min-w-0">
-                                <p className="truncate font-semibold text-[#344638]">{course.title}</p>
-                                <p className="mt-1 text-sm text-[#7b877d]">{course.category_name}</p>
+                            <CourseTopicTile course={course} className="h-28 w-full" />
+                            <div className="p-4">
+                                <div className="flex items-start justify-between gap-2">
+                                    <p className="truncate font-semibold text-[#26392e]">{course.title}</p>
+                                    <Pill tone={STATUS_TONE[course.status]}>{course.status.replaceAll("_", " ")}</Pill>
+                                </div>
+                                <p className="mt-1 text-xs text-[#8a948b]">{course.category_name}</p>
+                                <p className="mt-2 flex items-center gap-1 text-xs font-medium text-[#6c7f6e]">
+                                    <Icon name="graduationCap" className="h-3.5 w-3.5" />
+                                    {course.student_count ?? 0} student{course.student_count === 1 ? "" : "s"}
+                                </p>
+                                <div className="mt-3 flex items-center justify-between border-t border-[#f0f2ef] pt-3 text-xs font-semibold text-[#52765b]">
+                                    <span>Manage course</span>
+                                    <Icon name="chevronRight" className="h-3.5 w-3.5" />
+                                </div>
                             </div>
-                            <Pill tone={STATUS_TONE[course.status]}>{course.status.replaceAll("_", " ")}</Pill>
                         </Link>
                     ))}
                 </div>
             )}
 
-            <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
+            <div className="mt-4">
+                <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
+            </div>
         </div>
     );
 }

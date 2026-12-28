@@ -3,12 +3,19 @@ import { Link, useSearchParams } from "react-router-dom";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
 import { listMyEnrollments } from "../../api/enrollments.js";
 import { listMyCertificates } from "../../api/certificates.js";
+import { getRecommendationsForMe } from "../../api/courses.js";
+import * as refundsApi from "../../api/refunds.js";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { useToast } from "../../context/ToastContext.jsx";
+import { apiErrorMessage } from "../../api/client.js";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import GamificationWidget from "../../components/GamificationWidget.jsx";
 import CourseTopicTile from "../../components/CourseTopicTile.jsx";
+import CourseCard from "../../components/CourseCard.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
 import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
+import PromptDialog from "../../components/PromptDialog.jsx";
+import Icon from "../../components/Icon.jsx";
 
 function MiniStatCard({ icon, label, value, active, onClick, to }) {
     const content = (
@@ -40,16 +47,59 @@ const STATUS_LABEL = {
     approved: "In progress",
     completed: "Completed",
     rejected: "Rejected",
-    cancelled: "Cancelled"
+    cancelled: "Cancelled",
+    waitlisted: "Waitlisted"
 };
 
 export default function MyCourses() {
     const { user } = useAuth();
+    const toast = useToast();
     const { data, isLoading, error, params, setFilter, refetch } = usePaginatedList(listMyEnrollments, { limit: 50 });
     const [stats, setStats] = useState(null);
     const [continueTarget, setContinueTarget] = useState(null);
     const [filtersOpen, setFiltersOpen] = useFilterToggle();
     const [searchParams] = useSearchParams();
+    const [recommendations, setRecommendations] = useState([]);
+    const [refundRequests, setRefundRequests] = useState({});
+    const [refundTarget, setRefundTarget] = useState(null);
+    const [requestingRefund, setRequestingRefund] = useState(false);
+
+    const loadRefundRequests = () => {
+        refundsApi
+            .listMyRefundRequests()
+            .then((rows) => {
+                // Already newest-first - keep only each enrollment's latest request.
+                const map = {};
+                for (const row of rows) {
+                    if (!map[row.enrollment_id]) map[row.enrollment_id] = row;
+                }
+                setRefundRequests(map);
+            })
+            .catch(() => {});
+    };
+
+    useEffect(() => {
+        getRecommendationsForMe().then(setRecommendations).catch(() => {});
+        loadRefundRequests();
+    }, []);
+
+    const submitRefundRequest = async (reason) => {
+        if (!reason) {
+            toast.error("Tell us why you're requesting a refund");
+            return;
+        }
+        setRequestingRefund(true);
+        try {
+            await refundsApi.requestRefund(refundTarget.id, reason);
+            setRefundTarget(null);
+            loadRefundRequests();
+            toast.success("Refund request submitted - an admin will review it soon.");
+        } catch (err) {
+            toast.error(apiErrorMessage(err));
+        } finally {
+            setRequestingRefund(false);
+        }
+    };
 
     useEffect(() => {
         setFilter("search", searchParams.get("q") || undefined);
@@ -81,7 +131,7 @@ export default function MyCourses() {
             <div className="fade-up relative mb-5 overflow-hidden rounded-3xl border border-[#d8e8da] bg-gradient-to-br from-[#eaf6ec] to-[#dcefe0] p-6 sm:p-8">
                 <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center">
                     <div className="min-w-0">
-                        <h1 className="text-2xl font-bold text-[#1f2e22] sm:text-3xl">Welcome back, {user?.name?.split(" ")[0] || "there"}! 👋</h1>
+                        <h1 className="text-2xl font-bold text-[#1f2e22] sm:text-3xl">Welcome back, {user?.name?.split(" ")[0] || "there"}!</h1>
                         <p className="mt-1.5 text-sm text-[#52664f] sm:text-base">Keep learning. You're doing great!</p>
                         <Link
                             to={continueTarget ? `/student/courses/${continueTarget.id}` : "#enrolled-courses"}
@@ -104,7 +154,7 @@ export default function MyCourses() {
             {stats && (
                 <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                     <MiniStatCard
-                        icon="🎓"
+                        icon={<Icon name="graduationCap" className="h-5 w-5" />}
                         label="Enrolled Courses"
                         value={stats.total}
                         active={!params.status}
@@ -114,7 +164,7 @@ export default function MyCourses() {
                         }}
                     />
                     <MiniStatCard
-                        icon="⏳"
+                        icon={<Icon name="clock" className="h-5 w-5" />}
                         label="In Progress"
                         value={stats.inProgress}
                         active={params.status === "approved"}
@@ -124,7 +174,7 @@ export default function MyCourses() {
                         }}
                     />
                     <MiniStatCard
-                        icon="✅"
+                        icon={<Icon name="checkCircle" className="h-5 w-5" />}
                         label="Completed"
                         value={stats.completed}
                         active={params.status === "completed"}
@@ -133,11 +183,26 @@ export default function MyCourses() {
                             setFiltersOpen(true);
                         }}
                     />
-                    <MiniStatCard icon="🏅" label="Certificates" value={stats.certificates} to="/student/certificates" />
+                    <MiniStatCard icon={<Icon name="trophy" className="h-5 w-5" />} label="Certificates" value={stats.certificates} to="/student/certificates" />
                 </div>
             )}
 
             <GamificationWidget />
+
+            {recommendations.length > 0 && (
+                <div className="mb-6">
+                    <h2 className="flex items-center gap-2 text-lg font-bold text-[#1f2e22]">
+                        <Icon name="star" className="h-4 w-4 text-[#d99a1f]" />
+                        Recommended for You
+                    </h2>
+                    <p className="mt-0.5 text-sm text-[#7a867c]">Based on what you've been learning.</p>
+                    <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                        {recommendations.map((course, i) => (
+                            <CourseCard key={course.id} course={course} index={i} />
+                        ))}
+                    </div>
+                </div>
+            )}
 
             <div id="enrolled-courses" className="mb-3 flex flex-wrap items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 text-lg font-bold text-[#1f2e22]">
@@ -169,6 +234,7 @@ export default function MyCourses() {
                                 <option value="completed">Completed</option>
                                 <option value="rejected">Rejected</option>
                                 <option value="cancelled">Cancelled</option>
+                                <option value="waitlisted">Waitlisted</option>
                             </select>
                             <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
                         </>
@@ -195,8 +261,8 @@ export default function MyCourses() {
                                     ) : (
                                         <CourseTopicTile course={{ title: enrollment.course_title, id: enrollment.course_id }} className="h-full w-full" />
                                     )}
-                                    <span className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-sm text-[#355f40] shadow-sm">
-                                        🔖
+                                    <span className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-white/90 text-[#355f40] shadow-sm">
+                                        <Icon name="bookmark" className="h-3.5 w-3.5" />
                                     </span>
                                     {enrollment.status === "completed" && (
                                         <span className="absolute left-2 top-2 rounded-full bg-[#355f40] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white shadow">
@@ -206,7 +272,16 @@ export default function MyCourses() {
                                 </div>
                                 <div className="p-4">
                                     <h3 className="font-semibold text-[#344638]">{enrollment.course_title}</h3>
-                                    <p className="mt-1 text-sm text-[#8a948b]">{STATUS_LABEL[enrollment.status]}</p>
+                                    <p className="mt-1 text-sm text-[#8a948b]">
+                                        {enrollment.payment_status === "refunded" ? "Refunded" : STATUS_LABEL[enrollment.status]}
+                                    </p>
+                                    {enrollment.payment_status === "approved" && (
+                                        <RefundAction
+                                            enrollment={enrollment}
+                                            refundRequest={refundRequests[enrollment.id]}
+                                            onRequest={() => setRefundTarget(enrollment)}
+                                        />
+                                    )}
                                     {canContinue && (
                                         <>
                                             <div className="mt-3 flex items-center justify-between text-xs font-semibold text-[#52765b]">
@@ -233,6 +308,33 @@ export default function MyCourses() {
                     })}
                 </div>
             )}
+
+            <PromptDialog
+                tone="student"
+                open={Boolean(refundTarget)}
+                onClose={() => setRefundTarget(null)}
+                onSubmit={submitRefundRequest}
+                busy={requestingRefund}
+                required
+                title={refundTarget ? `Request a refund for "${refundTarget.course_title}"` : "Request a refund"}
+                label="Why are you requesting a refund?"
+            />
+        </div>
+    );
+}
+
+function RefundAction({ refundRequest, onRequest }) {
+    if (refundRequest?.status === "pending") {
+        return <p className="mt-1.5 text-xs font-semibold text-[#c9951f]">Refund requested - awaiting review</p>;
+    }
+    return (
+        <div className="mt-1.5">
+            {refundRequest?.status === "rejected" && (
+                <p className="text-xs text-[#8a948b]">Previous refund request wasn't approved{refundRequest.rejection_reason ? `: ${refundRequest.rejection_reason}` : "."}</p>
+            )}
+            <button type="button" onClick={onRequest} className="text-xs font-semibold text-[#52765b] hover:underline">
+                Request refund
+            </button>
         </div>
     );
 }

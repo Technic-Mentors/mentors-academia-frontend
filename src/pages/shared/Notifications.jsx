@@ -2,6 +2,7 @@ import usePaginatedList from "../../hooks/usePaginatedList.js";
 import { listNotifications, markNotificationRead } from "../../api/notifications.js";
 import Pagination from "../../components/Pagination.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
+import Icon from "../../components/Icon.jsx";
 
 function timeAgo(dateString) {
     if (!dateString) return "";
@@ -40,7 +41,7 @@ export default function Notifications() {
                     <p className="mt-2 max-w-md text-sm text-[#52664f] sm:text-base">Updates about your courses and account.</p>
                 </div>
                 <div className="mx-auto shrink-0 rounded-2xl bg-white/90 px-6 py-4 text-center shadow-sm md:mx-0">
-                    <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-[#eaf2e8] text-lg text-[#355f40]">🔔</span>
+                    <span className="mx-auto grid h-10 w-10 place-items-center rounded-full bg-[#eaf2e8] text-[#355f40]"><Icon name="bell" className="h-5 w-5" /></span>
                     <p className="mt-2 text-2xl font-bold text-[#1f2e22]">{unreadCount}</p>
                     <p className="text-xs font-medium text-[#6b7a6d]">Unread</p>
                 </div>
@@ -81,7 +82,7 @@ export default function Notifications() {
             {!isLoading && !error && data.length > 0 && (
                 <>
                 <div className="mb-4 flex items-center gap-2.5">
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#eaf2e8] text-sm text-[#355f40]">🔔</span>
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#eaf2e8] text-[#355f40]"><Icon name="bell" className="h-4 w-4" /></span>
                     <h3 className="text-sm font-bold text-[#1f2e22]">Recent Updates</h3>
                 </div>
                 <div className="overflow-hidden rounded-3xl border border-[#e7ece5] bg-white">

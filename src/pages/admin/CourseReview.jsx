@@ -93,11 +93,15 @@ export default function CourseReview() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Course review" }]} />
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="fade-up relative mb-3 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
                 <div>
                     <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">All courses</h2>
                     <p className="mt-1 text-sm text-[#6b7589]">Browse published courses and manage submissions waiting for review.</p>
                 </div>
+                <img src="/assets/admin/course-review.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
+            </div>
+
+            <div className="mb-3 flex flex-wrap items-center justify-end gap-3">
                 <div className="flex items-center gap-2">
                     <input
                         className="w-40 rounded-full border border-[#e4e7ec] bg-white px-4 py-2 text-sm text-[#44546b] outline-none placeholder:text-[#a0aaa0] focus:border-[#F69133]"

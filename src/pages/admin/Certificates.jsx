@@ -27,27 +27,29 @@ export default function AdminCertificates() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Certificates" }]} />
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="fade-up relative mb-4 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
                 <div>
-                    <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Certificates</h2>
-                    <p className="mt-1 text-sm text-[#6b7589]">
+                    <h2 className="text-lg font-bold text-[#1f2b47]">Certificates</h2>
+                    <p className="mt-0.5 text-xs text-[#6b7589]">
                         Every certificate issued across the platform. Students receive theirs automatically the moment
                         they finish a course.
                     </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                    <input
-                        className="w-48 rounded-full border border-[#e4e7ec] bg-white px-4 py-2 text-sm text-[#44546b] outline-none placeholder:text-[#a0aaa0] focus:border-[#F69133]"
-                        placeholder="Search by student, course, or cert no..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        aria-label="Search certificates"
-                    />
-                    <Link to="/admin/certificate-settings" className="text-sm font-semibold text-[#F69133] hover:text-[#e07f22]">
-                        Customize template ↗
-                    </Link>
-                    <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
-                </div>
+                <img src="/assets/admin/certificates.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
+            </div>
+
+            <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+                <input
+                    className="w-48 rounded-full border border-[#e4e7ec] bg-white px-4 py-2 text-sm text-[#44546b] outline-none placeholder:text-[#a0aaa0] focus:border-[#F69133]"
+                    placeholder="Search by student, course, or cert no..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    aria-label="Search certificates"
+                />
+                <Link to="/admin/certificate-settings" className="text-sm font-semibold text-[#F69133] hover:text-[#e07f22]">
+                    Customize template ↗
+                </Link>
+                <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
             </div>
 
             <div className="mb-4">
@@ -114,6 +116,7 @@ export default function AdminCertificates() {
             <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
 
             <CertificateViewerModal
+                tone="admin"
                 open={Boolean(viewer)}
                 onClose={() => setViewer(null)}
                 title={viewer?.title}

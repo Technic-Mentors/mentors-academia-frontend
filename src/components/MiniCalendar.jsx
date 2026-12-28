@@ -4,10 +4,12 @@ const WEEKDAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"];
 
 /**
  * A compact month-view calendar - today highlighted, prev/next navigation.
- * Purely a visual/orientation utility (no events wired in) - this app has no
- * generic "calendar event" concept to plot, unlike a CRM's lead pipeline.
+ * Optionally event-aware: `markedDates` (a Set of "YYYY-MM-DD" strings) draws
+ * a small dot under any day that has something due, and `onSelectDate` makes
+ * days clickable - both optional and unused by the admin Overview page's
+ * plain decorative usage, so that call site is unaffected.
  */
-export default function MiniCalendar() {
+export default function MiniCalendar({ markedDates, onSelectDate, selectedDate }) {
     const today = new Date();
     const [viewDate, setViewDate] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
 
@@ -22,6 +24,9 @@ export default function MiniCalendar() {
 
     const cells = [...Array(leadingBlanks).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
     const isToday = (day) => day === today.getDate() && month === today.getMonth() && year === today.getFullYear();
+    const dayKey = (day) => `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    const isSelected = (day) => selectedDate === dayKey(day);
+    const isMarked = (day) => markedDates?.has(dayKey(day));
 
     const changeMonth = (delta) => setViewDate(new Date(year, month + delta, 1));
 
@@ -48,14 +53,21 @@ export default function MiniCalendar() {
                     day === null ? (
                         <span key={i} />
                     ) : (
-                        <span
+                        <button
                             key={i}
-                            className={`mx-auto grid h-6 w-6 place-items-center rounded-full ${
-                                isToday(day) ? "bg-[#1f2b47] font-semibold text-white" : "text-[#44546b]"
-                            }`}
+                            type="button"
+                            onClick={() => onSelectDate?.(dayKey(day))}
+                            className={`relative mx-auto grid h-6 w-6 place-items-center rounded-full ${
+                                isSelected(day)
+                                    ? "bg-[#2541a8] font-semibold text-white"
+                                    : isToday(day)
+                                    ? "bg-[#1f2b47] font-semibold text-white"
+                                    : "text-[#44546b] hover:bg-[#f5f6f8]"
+                            } ${onSelectDate ? "cursor-pointer" : "cursor-default"}`}
                         >
                             {day}
-                        </span>
+                            {isMarked(day) && <span className="absolute bottom-0.5 h-1 w-1 rounded-full bg-[#F69133]" />}
+                        </button>
                     )
                 )}
             </div>

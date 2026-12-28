@@ -23,6 +23,7 @@ export default function InstructorTasks() {
     const [taskModal, setTaskModal] = useState(null); // { mode: "add" } | { mode: "edit", task }
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
+    const [rubricTarget, setRubricTarget] = useState(null);
 
     const confirmDelete = async () => {
         setDeleting(true);
@@ -50,34 +51,81 @@ export default function InstructorTasks() {
             {data.length === 0 ? (
                 <EmptyState title="No tasks assigned yet" />
             ) : (
-                <div className="space-y-2 mb-2">
-                    {data.map((task) => (
-                        <div key={task.id} className="flex items-center justify-between gap-3 rounded-xl border border-[#e7ece5] bg-white p-4">
-                            <Link to={`/instructor/tasks/${task.id}/submissions`} className="min-w-0 flex-1">
-                                <p className="truncate text-sm font-semibold text-[#344638]">
-                                    {task.title}
-                                    {task.is_peer_reviewed ? (
-                                        <span className="ml-2 rounded-full bg-[#eef1ec] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#6c7f6e]">Peer reviewed</span>
-                                    ) : null}
-                                </p>
-                                <p className="mt-1 text-xs text-[#8a948b]">
-                                    {task.total_marks ? `${task.total_marks} marks` : "No marks set"}
-                                    {task.due_date ? ` · due ${new Date(task.due_date).toLocaleDateString()}` : ""}
-                                </p>
-                            </Link>
-                            <ActionMenu>
-                                <ActionMenuItem onClick={() => setTaskModal({ mode: "edit", task })}>Edit</ActionMenuItem>
-                                <ActionMenuItem danger onClick={() => setDeleteTarget(task)}>
-                                    Delete
-                                </ActionMenuItem>
-                            </ActionMenu>
-                        </div>
-                    ))}
+                <div className="mb-2 overflow-hidden rounded-2xl border border-[#e7ece5] bg-white">
+                    {/* Table on sm+ screens */}
+                    <table className="hidden w-full text-left text-sm sm:table">
+                        <thead>
+                            <tr className="border-b border-[#f0f2ef] bg-[#fafbf8] text-xs font-semibold uppercase tracking-wide text-[#8a948b]">
+                                <th className="px-5 py-3">Title</th>
+                                <th className="px-5 py-3">Due Date</th>
+                                <th className="px-5 py-3">Max Score</th>
+                                <th className="px-5 py-3 text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {data.map((task) => (
+                                <tr key={task.id} className="border-b border-[#f0f2ef] last:border-0 hover:bg-[#fafbf8]">
+                                    <td className="px-5 py-4">
+                                        <Link to={`/instructor/tasks/${task.id}/submissions`} className="font-semibold text-[#344638] hover:underline">
+                                            {task.title}
+                                        </Link>
+                                        {task.is_peer_reviewed ? (
+                                            <span className="ml-2 rounded-full bg-[#eef1ec] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#6c7f6e]">
+                                                Peer reviewed
+                                            </span>
+                                        ) : null}
+                                    </td>
+                                    <td className="px-5 py-4 text-[#6b7589]">{task.due_date ? new Date(task.due_date).toLocaleDateString() : "—"}</td>
+                                    <td className="px-5 py-4 text-[#6b7589]">{task.total_marks || "—"}</td>
+                                    <td className="px-5 py-4 text-right">
+                                        <ActionMenu>
+                                            <ActionMenuItem onClick={() => setTaskModal({ mode: "edit", task })}>Edit</ActionMenuItem>
+                                            <ActionMenuItem onClick={() => setRubricTarget(task)}>Rubric</ActionMenuItem>
+                                            <ActionMenuItem danger onClick={() => setDeleteTarget(task)}>
+                                                Delete
+                                            </ActionMenuItem>
+                                        </ActionMenu>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+
+                    {/* Stacked cards on mobile */}
+                    <div className="divide-y divide-[#f0f2ef] sm:hidden">
+                        {data.map((task) => (
+                            <div key={task.id} className="flex items-center justify-between gap-3 p-4">
+                                <Link to={`/instructor/tasks/${task.id}/submissions`} className="min-w-0 flex-1">
+                                    <p className="truncate text-sm font-semibold text-[#344638]">
+                                        {task.title}
+                                        {task.is_peer_reviewed ? (
+                                            <span className="ml-2 rounded-full bg-[#eef1ec] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-[#6c7f6e]">Peer reviewed</span>
+                                        ) : null}
+                                    </p>
+                                    <p className="mt-1 text-xs text-[#8a948b]">
+                                        {task.total_marks ? `${task.total_marks} marks` : "No marks set"}
+                                        {task.due_date ? ` · due ${new Date(task.due_date).toLocaleDateString()}` : ""}
+                                    </p>
+                                </Link>
+                                <ActionMenu>
+                                    <ActionMenuItem onClick={() => setTaskModal({ mode: "edit", task })}>Edit</ActionMenuItem>
+                                    <ActionMenuItem onClick={() => setRubricTarget(task)}>Rubric</ActionMenuItem>
+                                    <ActionMenuItem danger onClick={() => setDeleteTarget(task)}>
+                                        Delete
+                                    </ActionMenuItem>
+                                </ActionMenu>
+                            </div>
+                        ))}
+                    </div>
                 </div>
             )}
-            <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
+            <div className="mt-3">
+                <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
+            </div>
 
             <TaskFormModal courseId={courseId} target={taskModal} onClose={() => setTaskModal(null)} onSaved={() => { setTaskModal(null); refetch(); }} />
+
+            <RubricModal task={rubricTarget} onClose={() => setRubricTarget(null)} />
 
             <ConfirmDialog
                 open={Boolean(deleteTarget)}
@@ -158,11 +206,11 @@ function TaskFormModal({ courseId, target, onClose, onSaved }) {
                     <textarea className={inputClass} rows={3} value={fields.description} onChange={(e) => setFields({ ...fields, description: e.target.value })} />
                 </FormField>
                 <div className="grid gap-3 sm:grid-cols-2">
-                    <FormField label="Total marks (optional)">
-                        <input type="number" min="1" className={inputClass} value={fields.totalMarks} onChange={(e) => setFields({ ...fields, totalMarks: e.target.value })} />
-                    </FormField>
                     <FormField label="Due date (optional)">
                         <input type="date" className={inputClass} value={fields.dueDate} onChange={(e) => setFields({ ...fields, dueDate: e.target.value })} />
+                    </FormField>
+                    <FormField label="Max score (optional)">
+                        <input type="number" min="1" className={inputClass} value={fields.totalMarks} onChange={(e) => setFields({ ...fields, totalMarks: e.target.value })} />
                     </FormField>
                 </div>
                 <label className="mb-4 flex items-center gap-2 text-sm text-[#344638]">
@@ -187,6 +235,87 @@ function TaskFormModal({ courseId, target, onClose, onSaved }) {
                     </Button>
                     <Button type="submit" disabled={saving}>
                         {saving ? "Saving..." : isEdit ? "Save changes" : "Assign task"}
+                    </Button>
+                </div>
+            </form>
+        </Modal>
+    );
+}
+
+function RubricModal({ task, onClose }) {
+    const toast = useToast();
+    const open = Boolean(task);
+    const [criteria, setCriteria] = useState([]);
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        if (!task) return;
+        tasksApi.getRubric(task.id).then((rows) => {
+            setCriteria(rows.length > 0 ? rows.map((r) => ({ label: r.label, maxMarks: r.max_marks })) : [{ label: "", maxMarks: 10 }]);
+        });
+    }, [task]);
+
+    const update = (i, patch) => setCriteria((c) => c.map((item, idx) => (idx === i ? { ...item, ...patch } : item)));
+    const add = () => setCriteria((c) => [...c, { label: "", maxMarks: 10 }]);
+    const remove = (i) => setCriteria((c) => c.filter((_, idx) => idx !== i));
+
+    const totalMax = criteria.reduce((sum, c) => sum + (Number(c.maxMarks) || 0), 0);
+
+    const save = async (e) => {
+        e.preventDefault();
+        setSaving(true);
+        try {
+            await tasksApi.saveRubric(task.id, criteria.filter((c) => c.label.trim()));
+            toast.success("Rubric saved");
+            onClose();
+        } catch (err) {
+            toast.error(apiErrorMessage(err));
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    return (
+        <Modal open={open} onClose={onClose} title={task ? `Rubric for "${task.title}"` : "Rubric"} maxWidth="max-w-lg">
+            <p className="mb-4 text-xs text-[#8a948b]">
+                Optional - define grading criteria. When grading, scores per criterion must add up to the total marks you enter.
+                {task?.total_marks ? ` This task's total: ${task.total_marks}.` : ""}
+            </p>
+            <form onSubmit={save}>
+                <div className="space-y-2">
+                    {criteria.map((c, i) => (
+                        <div key={i} className="flex items-center gap-2">
+                            <input
+                                className={`${inputClass} flex-1`}
+                                placeholder="Criterion (e.g. Code Quality)"
+                                value={c.label}
+                                onChange={(e) => update(i, { label: e.target.value })}
+                            />
+                            <input
+                                type="number"
+                                min="1"
+                                className={`${inputClass} w-20`}
+                                value={c.maxMarks}
+                                onChange={(e) => update(i, { maxMarks: e.target.value })}
+                            />
+                            <button type="button" onClick={() => remove(i)} className="shrink-0 text-xs text-rose-600 hover:underline">
+                                Remove
+                            </button>
+                        </div>
+                    ))}
+                </div>
+                <div className="mt-2 flex items-center justify-between">
+                    <button type="button" onClick={add} className="text-sm font-semibold text-[#52765b] hover:underline">
+                        + Add criterion
+                    </button>
+                    <span className="text-xs text-[#8a948b]">Total: {totalMax}</span>
+                </div>
+                <div className="mt-6 flex justify-end gap-2">
+                    <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
+                        Cancel
+                    </Button>
+                    <Button type="submit" disabled={saving}>
+                        {saving ? "Saving..." : "Save rubric"}
                     </Button>
                 </div>
             </form>

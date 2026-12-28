@@ -47,6 +47,15 @@ export const submitPaymentProof = (courseId, proof) => {
         });
 };
 
+export const getMyEarnings = () =>
+    api
+        .get("/payments/earnings/mine")
+        .then((r) => r.data.data)
+        .catch((err) => {
+            if (!isOffline(err)) throw err;
+            return demoStore.demoGetInstructorEarnings();
+        });
+
 export const listPayments = (params) =>
     api
         .get("/payments", { params })
