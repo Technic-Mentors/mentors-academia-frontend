@@ -5,18 +5,23 @@ import * as testimonialsApi from "../../api/testimonials.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
-import Pagination from "../../components/Pagination.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
+import AdminPagination from "../../components/admin/AdminPagination.jsx";
 import PromptDialog from "../../components/PromptDialog.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import Pill from "../../components/Pill.jsx";
-import StatCard from "../../components/StatCard.jsx";
+import AdminChip from "../../components/admin/AdminChip.jsx";
+import AdminStatCard from "../../components/admin/AdminStatCard.jsx";
 import Icon from "../../components/Icon.jsx";
+import { useAdminPageHeader } from "../../layouts/AdminPageHeaderContext.jsx";
 
 const STATUS_TONE = { pending: "warning", approved: "success", rejected: "danger" };
 
 export default function AdminTestimonials() {
+    useAdminPageHeader({
+        title: "Testimonials",
+        description: "Every testimonial students submit from their dashboard. Approved ones appear on the home page.",
+        breadcrumb: [{ label: "Dashboard", to: "/admin" }, { label: "Testimonials" }]
+    });
     const toast = useToast();
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(testimonialsApi.listTestimonials, {});
     const stats = useListStats(testimonialsApi.listTestimonials, ["pending", "approved", "rejected"], { dateFrom: params.dateFrom, dateTo: params.dateTo });
@@ -50,18 +55,12 @@ export default function AdminTestimonials() {
 
     return (
         <div>
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Testimonials" }]} />
-            <div className="mb-4">
-                <h2 className="text-lg font-bold text-[#1f2b47]">Testimonials</h2>
-                <p className="mt-0.5 text-xs text-[#6b7589]">Every testimonial students submit from their dashboard. Approved ones appear on the home page.</p>
-            </div>
-
             {stats && (
-                <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <StatCard label="Total testimonials" value={stats.total} icon={<Icon name="chatBubble" />} color="blue" />
-                    <StatCard label="Pending" value={stats.pending} icon={<Icon name="clock" />} color="orange" />
-                    <StatCard label="Approved" value={stats.approved} icon={<Icon name="checkCircle" />} color="green" />
-                    <StatCard label="Rejected" value={stats.rejected} icon={<Icon name="trash" />} color="purple" />
+                <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <AdminStatCard label="Total testimonials" value={stats.total} icon={<Icon name="chatBubble" />} color="blue" />
+                    <AdminStatCard label="Pending" value={stats.pending} icon={<Icon name="clock" />} color="orange" />
+                    <AdminStatCard label="Approved" value={stats.approved} icon={<Icon name="checkCircle" />} color="green" />
+                    <AdminStatCard label="Rejected" value={stats.rejected} icon={<Icon name="trash" />} color="purple" />
                 </div>
             )}
 
@@ -83,45 +82,88 @@ export default function AdminTestimonials() {
             {data.length === 0 ? (
                 <EmptyState title="No testimonials found" subtitle="Try a different status filter." />
             ) : (
-                <div className="space-y-3">
-                    {data.map((item) => (
-                        <div key={item.id} className="rounded-xl border border-[#e9ebf1] bg-white p-5">
-                            <div className="flex flex-wrap items-start justify-between gap-3">
-                                <div className="flex items-center gap-3">
-                                    <div className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full bg-[#eef1f8] text-sm font-semibold text-[#4a5a85]">
-                                        {item.student_avatar_url ? (
-                                            <img src={item.student_avatar_url} alt="" className="h-full w-full object-cover" />
-                                        ) : (
-                                            item.student_name?.charAt(0).toUpperCase()
-                                        )}
-                                    </div>
-                                    <div className="min-w-0">
-                                        <p className="truncate font-semibold text-[#2c3752]">{item.student_name}</p>
-                                        <p className="truncate text-xs text-[#8a94a6]">{item.student_email}</p>
-                                    </div>
-                                </div>
-                                <div className="flex shrink-0 items-center gap-2">
-                                    <span className="text-sm font-semibold text-[#F69133]">
+                <div className="overflow-hidden rounded-lg border border-[#e3e6ee] bg-white">
+                    {/* Table on sm+ screens */}
+                    <table className="hidden w-full text-left sm:table">
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th>Rating</th>
+                                <th>Message</th>
+                                <th>Status</th>
+                                <th className="text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {data.map((item) => (
+                                <tr key={item.id}>
+                                    <td>
+                                        <p className="truncate font-semibold text-[#1f2a47]">{item.student_name}</p>
+                                        <p className="truncate text-[11px] text-[#5b6478]">{item.student_email}</p>
+                                    </td>
+                                    <td className="whitespace-nowrap text-[#8a4b00]">
                                         {"★".repeat(item.rating || 0)}
                                         {"☆".repeat(5 - (item.rating || 0))}
-                                    </span>
-                                    <Pill tone={STATUS_TONE[item.status] || "neutral"}>{item.status}</Pill>
-                                    {item.status === "pending" && (
-                                        <ActionMenu tone="admin">
-                                            <ActionMenuItem onClick={() => approve(item.id)}>Approve</ActionMenuItem>
-                                            <ActionMenuItem danger onClick={() => setRejectTarget(item)}>
-                                                Reject
-                                            </ActionMenuItem>
-                                        </ActionMenu>
-                                    )}
+                                    </td>
+                                    <td className="max-w-[320px] truncate text-[#5b6478]" title={item.message}>
+                                        {item.message}
+                                    </td>
+                                    <td>
+                                        <AdminChip tone={STATUS_TONE[item.status] || "neutral"}>{item.status}</AdminChip>
+                                    </td>
+                                    <td className="text-right">
+                                        {item.status === "pending" && (
+                                            <ActionMenu tone="admin">
+                                                <ActionMenuItem onClick={() => approve(item.id)}>Approve</ActionMenuItem>
+                                                <ActionMenuItem danger onClick={() => setRejectTarget(item)}>
+                                                    Reject
+                                                </ActionMenuItem>
+                                            </ActionMenu>
+                                        )}
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+
+                    {/* Stacked cards on mobile */}
+                    <div className="divide-y divide-[#f0f1f5] sm:hidden">
+                        {data.map((item) => (
+                            <div key={item.id} className="p-3">
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                    <div className="flex items-center gap-2">
+                                        <div className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-[#eef0f6] text-[11px] font-semibold text-[#424b66]">
+                                            {item.student_avatar_url ? (
+                                                <img src={item.student_avatar_url} alt="" className="h-full w-full object-cover" />
+                                            ) : (
+                                                item.student_name?.charAt(0).toUpperCase()
+                                            )}
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="truncate text-[12.5px] font-semibold text-[#1f2a47]">{item.student_name}</p>
+                                            <p className="truncate text-[11px] text-[#5b6478]">{item.student_email}</p>
+                                        </div>
+                                    </div>
+                                    <div className="flex shrink-0 items-center gap-2">
+                                        <AdminChip tone={STATUS_TONE[item.status] || "neutral"}>{item.status}</AdminChip>
+                                        {item.status === "pending" && (
+                                            <ActionMenu tone="admin">
+                                                <ActionMenuItem onClick={() => approve(item.id)}>Approve</ActionMenuItem>
+                                                <ActionMenuItem danger onClick={() => setRejectTarget(item)}>
+                                                    Reject
+                                                </ActionMenuItem>
+                                            </ActionMenu>
+                                        )}
+                                    </div>
                                 </div>
+                                <p className="mt-2 text-[12.5px] leading-6 text-[#1f2a47]">{item.message}</p>
                             </div>
-                            <p className="mt-3 text-sm leading-6 text-[#44546b]">{item.message}</p>
-                        </div>
-                    ))}
+                        ))}
+                    </div>
+
+                    <AdminPagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
                 </div>
             )}
-            <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
 
             <PromptDialog
                 tone="admin"

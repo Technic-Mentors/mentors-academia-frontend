@@ -3,7 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import * as instructorAnalyticsApi from "../../api/instructorAnalytics.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
-import Pill from "../../components/Pill.jsx";
+import InstructorChip from "../../components/instructor/InstructorChip.jsx";
 
 export default function Performance() {
     const { course } = useOutletContext();
@@ -19,7 +19,7 @@ export default function Performance() {
 
     return (
         <div>
-            <h2 className="mb-3 text-lg font-semibold text-[#26392e]">Student Performance</h2>
+            <h2 className="mb-3 text-base font-semibold text-[#26392e]">Student Performance</h2>
             {data.students.length === 0 ? (
                 <EmptyState title="No enrolled students yet" />
             ) : (
@@ -48,11 +48,11 @@ export default function Performance() {
                                     <td className="px-4 py-3 text-[#6b7589]">{s.avg_task_score != null ? `${Math.round(s.avg_task_score)}%` : "—"}</td>
                                     <td className="px-4 py-3">
                                         {s.struggling ? (
-                                            <Pill tone="danger">Struggling</Pill>
+                                            <InstructorChip tone="danger">Struggling</InstructorChip>
                                         ) : s.overall_avg != null ? (
-                                            <Pill tone="success">On track</Pill>
+                                            <InstructorChip tone="success">On track</InstructorChip>
                                         ) : (
-                                            <Pill tone="neutral">No data yet</Pill>
+                                            <InstructorChip tone="neutral">No data yet</InstructorChip>
                                         )}
                                     </td>
                                 </tr>

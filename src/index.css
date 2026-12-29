@@ -60,11 +60,63 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 .hero-float { animation: hero-float 4s ease-in-out infinite; }
 
-.admin-page thead tr { background-color: #fdf1e4; }
-.admin-page thead th, .admin-page thead tr { color: #c06a16; }
+/* ---- Admin portal redesign: a compact, dense design system layered on top
+   of the existing Tailwind utility classes via cascade (same technique the
+   .dashboard-page rules above already use) rather than rewriting every
+   page's className strings one by one. Scoped entirely to .admin-page so
+   the public site / student / instructor portals are untouched. ---- */
+.admin-page { font-size: 12.5px; color: #1f2a47; }
+.admin-page .text-xs { font-size: 11px; }
+.admin-page .text-sm { font-size: 12.5px; }
+.admin-page .text-lg, .admin-page .text-xl, .admin-page .text-2xl { font-size: 15px; }
+.admin-page label, .admin-page th { font-size: 11px; }
+
+/* Cards: flat 8px radius, no shadow/gradient, consistent border color. */
+.admin-page .rounded-xl, .admin-page .rounded-2xl, .admin-page .rounded-3xl { border-radius: 8px; }
+.admin-page [class*="shadow"] { box-shadow: none; }
+.admin-page [class*="bg-gradient"] { background-image: none; }
+.admin-page [class*="border-["] { border-color: #e3e6ee; }
+.admin-page .border { border-color: #e3e6ee; }
+
+/* Controls: 6px radius regardless of the Tailwind rounded-* class applied
+   inline (search boxes, selects, date inputs were pill-shaped before). */
+.admin-page input, .admin-page select, .admin-page textarea { border-radius: 6px; }
+
+/* Tables: 28px header / 34px rows, amber header per the design spec -
+   applies to every existing <table> in the admin portal automatically. */
+.admin-page table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.admin-page thead tr { background-color: #fdf3e6; height: 28px; }
+.admin-page thead th { color: #8a4b00; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 10px; }
+.admin-page tbody td { padding: 6px 10px; }
+.admin-page tbody tr { height: 34px; border-bottom: 1px solid #e3e6ee; }
+.admin-page tbody tr:last-child { border-bottom: 0; }
+
+/* ---- Instructor portal redesign: the same compact system as .admin-page
+   above, but in the instructor portal's own green identity instead of
+   admin's navy/orange - keeps the three portals visually distinguishable. */
+.instructor-page { font-size: 12.5px; color: #1f2e22; }
+.instructor-page .text-xs { font-size: 11px; }
+.instructor-page .text-sm { font-size: 12.5px; }
+.instructor-page .text-lg, .instructor-page .text-xl, .instructor-page .text-2xl { font-size: 15px; }
+.instructor-page label, .instructor-page th { font-size: 11px; }
+
+.instructor-page .rounded-xl, .instructor-page .rounded-2xl, .instructor-page .rounded-3xl { border-radius: 8px; }
+.instructor-page [class*="shadow"] { box-shadow: none; }
+.instructor-page [class*="bg-gradient"] { background-image: none; }
+.instructor-page [class*="border-["] { border-color: #e3e8e2; }
+.instructor-page .border { border-color: #e3e8e2; }
+
+.instructor-page input, .instructor-page select, .instructor-page textarea { border-radius: 6px; }
+
+.instructor-page table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.instructor-page thead tr { background-color: #eaf2e8; height: 28px; }
+.instructor-page thead th { color: #355f40; font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; padding: 6px 10px; }
+.instructor-page tbody td { padding: 6px 10px; }
+.instructor-page tbody tr { height: 34px; border-bottom: 1px solid #e3e8e2; }
+.instructor-page tbody tr:last-child { border-bottom: 0; }
 
 /* Sticky-footer layout: push Pagination to the bottom of the content area
    instead of leaving empty space below it when a page has little data. */
-.dashboard-page, .admin-page { display: flex; flex-direction: column; }
-.dashboard-page > div, .admin-page > div { display: flex; flex: 1 1 auto; flex-direction: column; }
-.dashboard-page > div > :first-child, .admin-page > div > :first-child { display: flex; flex: 1 1 auto; flex-direction: column; }
+.dashboard-page, .admin-page, .instructor-page { display: flex; flex-direction: column; }
+.dashboard-page > div, .admin-page > div, .instructor-page > div { display: flex; flex: 1 1 auto; flex-direction: column; }
+.dashboard-page > div > :first-child, .admin-page > div > :first-child, .instructor-page > div > :first-child { display: flex; flex: 1 1 auto; flex-direction: column; }

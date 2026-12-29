@@ -3,8 +3,9 @@ import { Link, NavLink, Outlet } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import NotificationBell from "../components/NotificationBell.jsx";
 import DeveloperCredit from "../components/DeveloperCredit.jsx";
+import { AdminPageHeaderProvider, useAdminHeaderValue } from "./AdminPageHeaderContext.jsx";
 
-function Icon({ path, className = "h-[18px] w-[18px]" }) {
+function Icon({ path, className = "h-[14px] w-[14px]" }) {
     return (
         <svg aria-hidden="true" viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             {path}
@@ -28,14 +29,16 @@ const ICONS = {
     logout: <Icon path={<><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><path d="m16 17 5-5-5-5" /><path d="M21 12H9" /></>} />,
     analytics: <Icon path={<><path d="M4 19V9" /><path d="M11 19V4" /><path d="M18 19v-7" /></>} />,
     chevron: <Icon className="h-3.5 w-3.5" path={<path d="m6 9 6 6 6-6" />} />,
-    chevronRight: <Icon className="h-4 w-4" path={<path d="m9 6 6 6-6 6" />} />
+    chevronRight: <Icon className="h-3.5 w-3.5" path={<path d="m9 6 6 6-6 6" />} />,
+    chevronLeft: <Icon className="h-3.5 w-3.5" path={<path d="m15 6-6 6 6 6" />} />,
+    menu: <Icon className="h-5 w-5" path={<><path d="M4 7h16" /><path d="M4 12h16" /><path d="M4 17h16" /></>} />
 };
+
+const SIDEBAR_COLLAPSED_KEY = "admin-sidebar-collapsed";
 
 const NAV_GROUPS = [
     {
-        items: [
-            { to: "/admin", label: "Overview", icon: "overview", end: true }
-        ]
+        items: [{ to: "/admin", label: "Overview", icon: "overview", end: true }]
     },
     {
         label: "Catalogue",
@@ -74,143 +77,188 @@ const NAV_GROUPS = [
     }
 ];
 
-function NavItem({ item, onClick }) {
+function NavItem({ item, onClick, collapsed }) {
     return (
         <NavLink
             to={item.to}
             end={item.end}
             onClick={onClick}
+            title={item.label}
             className={({ isActive }) =>
-                `group flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
-                    isActive ? "bg-[#2541a8] font-bold text-white" : "font-bold text-[#69776c] hover:bg-[#f5f8f3] hover:text-[#365a3e]"
-                }`
+                `group flex min-h-[23px] min-w-0 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[12.5px] font-semibold leading-tight transition justify-center ${
+                    collapsed ? "" : "amd:justify-start"
+                } ${isActive ? "bg-[#2740a8] text-white" : "text-[#5b6478] hover:bg-[#eef0f6] hover:text-[#1f2a47]"}`
             }
         >
             {({ isActive }) => (
                 <>
                     <span className="shrink-0">{ICONS[item.icon]}</span>
-                    <span className="truncate">{item.label}</span>
-                    {isActive && <span className="ml-auto shrink-0">{ICONS.chevronRight}</span>}
+                    <span className={collapsed ? "sr-only" : "sr-only min-w-0 truncate amd:not-sr-only"}>{item.label}</span>
+                    {isActive && <span className={`ml-auto shrink-0 ${collapsed ? "hidden" : "hidden amd:inline"}`}>{ICONS.chevronRight}</span>}
                 </>
             )}
         </NavLink>
     );
 }
 
-export default function AdminLayout() {
-    const { user, logout } = useAuth();
-    const [menuOpen, setMenuOpen] = useState(false);
-    const [profileOpen, setProfileOpen] = useState(false);
-    const closeMenu = () => setMenuOpen(false);
-
-    const sidebarContent = (
+function SidebarContent({ closeMenu, logout, fullLabels = false, collapsed = false, onToggleCollapsed }) {
+    const labelClass = fullLabels ? "truncate" : collapsed ? "sr-only" : "sr-only truncate amd:not-sr-only";
+    const groupLabelClass = fullLabels ? "" : collapsed ? "sr-only" : "sr-only amd:not-sr-only";
+    return (
         <>
-            <div className="flex h-[4.5rem] items-center justify-between border-b border-[#e9eee7] px-5">
-                <Link to="/" onClick={closeMenu} className="inline-flex items-center gap-2">
-                    <img src="/mentors-logo.png" alt="Mentors Academia" className="h-12 w-auto object-contain" />
+            <div className="flex h-[46px] shrink-0 items-center justify-between border-b border-[#e3e6ee] px-3">
+                <Link to="/" onClick={closeMenu} className="inline-flex min-w-0 items-center gap-2">
+                    <img src="/mentors-logo.png" alt="Mentors Academia" className="h-7 w-auto shrink-0 object-contain" />
                 </Link>
-                <button onClick={closeMenu} aria-label="Close menu" className="grid h-9 w-9 place-items-center rounded-lg text-xl text-[#758277] lg:hidden">
-                    ×
-                </button>
+                {onToggleCollapsed && (
+                    <button
+                        onClick={onToggleCollapsed}
+                        aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                        title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                        className="hidden amd:grid h-6 w-6 shrink-0 place-items-center rounded-md border border-[#e3e6ee] text-[#5b6478] hover:bg-[#eef0f6] hover:text-[#1f2a47]"
+                    >
+                        {collapsed ? ICONS.chevronRight : ICONS.chevronLeft}
+                    </button>
+                )}
             </div>
-            <nav className="flex-1 space-y-5 overflow-y-auto px-3 py-5">
+            <nav className="flex-1 space-y-4 overflow-y-auto px-2 py-4">
                 {NAV_GROUPS.map((group, index) => (
                     <div key={group.label || `ungrouped-${index}`}>
                         {group.label && (
-                            <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[.16em] text-[#8c998d]">{group.label}</p>
+                            <p className={`mb-1.5 px-2.5 text-[10px] font-bold uppercase tracking-[.1em] text-[#8a94a6] ${groupLabelClass}`}>
+                                {group.label}
+                            </p>
                         )}
                         <div className="space-y-1">
                             {group.items.map((item) => (
-                                <NavItem key={item.to} item={item} onClick={closeMenu} />
+                                <NavItem key={item.to} item={item} onClick={closeMenu} collapsed={!fullLabels && collapsed} />
                             ))}
                         </div>
                     </div>
                 ))}
             </nav>
-            <div className="border-t border-[#e9eee7] p-3">
+            <div className="space-y-1 border-t border-[#e3e6ee] p-2">
                 <Link
                     to="/"
-                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#69776c] transition hover:bg-[#f5f8f3] hover:text-[#365a3e]"
+                    title="View public website"
+                    className={`flex min-h-[23px] min-w-0 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[12.5px] font-semibold leading-tight text-[#5b6478] transition hover:bg-[#eef0f6] hover:text-[#1f2a47] justify-center ${collapsed ? "" : "amd:justify-start"}`}
                 >
                     <span className="shrink-0">{ICONS.store}</span>
-                    View public website
+                    <span className={`min-w-0 ${labelClass}`}>View public website</span>
                 </Link>
                 <button
                     onClick={logout}
-                    className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-[#69776c] transition hover:bg-[#f5f8f3] hover:text-[#365a3e]"
+                    title="Log out"
+                    className={`flex min-h-[23px] w-full min-w-0 items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[12.5px] font-semibold leading-tight text-[#5b6478] transition hover:bg-[#eef0f6] hover:text-[#1f2a47] justify-center ${collapsed ? "" : "amd:justify-start"}`}
                 >
                     <span className="shrink-0">{ICONS.logout}</span>
-                    Log out
+                    <span className={`min-w-0 ${labelClass}`}>Log out</span>
                 </button>
-                <div className="relative mt-2 overflow-hidden rounded-2xl bg-[#eef2fb] px-3 pb-2 pt-4 text-center">
-                    <img src="/assets/illustrations/books-cap.png" alt="" className="relative mx-auto h-16 w-auto object-contain" />
-                </div>
-                <DeveloperCredit className="mt-3 justify-center text-[10px] text-[#8a968b]" />
+                <DeveloperCredit className={`mt-1 justify-center text-[10px] text-[#8a94a6] ${fullLabels ? "" : collapsed ? "sr-only" : "sr-only amd:not-sr-only amd:flex"}`} />
             </div>
         </>
     );
+}
+
+function AdminTopbar({ onOpenMenu }) {
+    const { user, logout } = useAuth();
+    const [profileOpen, setProfileOpen] = useState(false);
+    const header = useAdminHeaderValue();
 
     return (
-        <div className="min-h-screen bg-[#f6f7fa] lg:flex">
-            <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-[#e6ebe4] bg-[#f9fbf8] lg:flex">{sidebarContent}</aside>
-
-            {menuOpen && (
-                <div className="fixed inset-0 z-40 lg:hidden">
-                    <button onClick={closeMenu} aria-label="Close navigation" className="absolute inset-0 bg-[#193126]/35 backdrop-blur-[2px]" />
-                    <aside className="relative flex h-full w-[min(19rem,85vw)] flex-col border-r border-[#e6ebe4] bg-[#f9fbf8] shadow-2xl">{sidebarContent}</aside>
+        <header className="sticky top-0 z-20 flex h-[46px] shrink-0 items-center justify-between gap-3 border-b border-[#e3e6ee] bg-white px-3 sm:px-4">
+            <div className="flex min-w-0 items-center gap-2.5">
+                <button
+                    onClick={onOpenMenu}
+                    aria-label="Open navigation"
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-[#e3e6ee] text-[#1f2a47] sm:hidden"
+                >
+                    {ICONS.menu}
+                </button>
+                <div className="min-w-0 leading-tight">
+                    <p className="truncate text-[15px] font-bold text-[#1f2a47]">{header?.title || "Admin dashboard"}</p>
+                    {(header?.breadcrumb?.length > 0 || header?.description) && (
+                        <p className="hidden truncate text-[11px] text-[#5b6478] sm:block">
+                            {header.breadcrumb?.map((b) => b.label).join(" / ")}
+                            {header.breadcrumb?.length > 0 && header.description ? " — " : ""}
+                            {header.description}
+                        </p>
+                    )}
                 </div>
-            )}
-
-            <div className="min-w-0 flex-1 lg:ml-64">
-                <header className="sticky top-0 z-20 flex h-[4.5rem] items-center justify-between border-b border-[#e7eaf0] bg-white px-4 sm:px-6 lg:px-9">
-                    <div className="flex min-w-0 items-center gap-3">
-                        <button
-                            onClick={() => setMenuOpen(true)}
-                            aria-label="Open navigation"
-                            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-[#e4e7ec] text-lg text-[#44546b] lg:hidden"
-                        >
-                            ☰
-                        </button>
-                        <div className="min-w-0">
-                            <p className="hidden text-[10px] font-semibold uppercase tracking-[.16em] text-[#8a94a6] sm:block">Mentors Academia</p>
-                            <h1 className="truncate text-sm font-semibold text-[#1f2b47] sm:mt-0.5 sm:text-base">Admin dashboard</h1>
-                        </div>
-                    </div>
-                    <div className="flex items-center gap-2 sm:gap-3">
-                        <NotificationBell to="/admin/notifications" />
-                        <div className="relative">
-                            <button
-                                onClick={() => setProfileOpen((v) => !v)}
-                                className="flex items-center gap-2 rounded-full border border-[#e4e7ec] py-1.5 pl-1.5 pr-3 text-sm font-semibold text-[#2c3752] hover:bg-[#f7f8fa]"
-                            >
-                                <span className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-[#eef1f7] text-xs font-bold text-[#44546b]">
-                                    {user?.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : user?.name?.charAt(0).toUpperCase()}
-                                </span>
-                                <span className="hidden max-w-32 truncate sm:inline">{user?.name}</span>
-                                {ICONS.chevron}
-                            </button>
-                            {profileOpen && (
-                                <>
-                                    <button aria-label="Close menu" onClick={() => setProfileOpen(false)} className="fixed inset-0 z-40 cursor-default" />
-                                    <div className="absolute right-0 z-50 mt-2 w-48 overflow-hidden rounded-2xl border border-[#e7eaf0] bg-white py-1.5 shadow-xl">
-                                        <Link to="/admin/profile" onClick={() => setProfileOpen(false)} className="block px-4 py-2.5 text-sm text-[#2c3752] hover:bg-[#f7f8fa]">
-                                            Profile
-                                        </Link>
-                                        <button onClick={logout} className="block w-full px-4 py-2.5 text-left text-sm text-rose-600 hover:bg-rose-50">
-                                            Log out
-                                        </button>
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                    </div>
-                </header>
-                <main className="admin-page min-h-[calc(100vh-4.5rem)] px-4 py-5 sm:px-6 sm:py-7 lg:px-9 lg:py-9">
-                    <div className="mx-auto w-full max-w-7xl">
-                        <Outlet />
-                    </div>
-                </main>
             </div>
-        </div>
+            <div className="flex shrink-0 items-center gap-2">
+                <NotificationBell to="/admin/notifications" />
+                <div className="relative">
+                    <button
+                        onClick={() => setProfileOpen((v) => !v)}
+                        className="flex items-center gap-1.5 rounded-md border border-[#e3e6ee] py-1 pl-1 pr-2 text-[12.5px] font-semibold text-[#1f2a47] hover:bg-[#f5f6fa]"
+                    >
+                        <span className="grid h-6 w-6 place-items-center overflow-hidden rounded-full bg-[#eef0f6] text-[10px] font-bold text-[#424b66]">
+                            {user?.avatarUrl ? <img src={user.avatarUrl} alt="" className="h-full w-full object-cover" /> : user?.name?.charAt(0).toUpperCase()}
+                        </span>
+                        <span className="hidden max-w-32 truncate sm:inline">{user?.name}</span>
+                        {ICONS.chevron}
+                    </button>
+                    {profileOpen && (
+                        <>
+                            <button aria-label="Close menu" onClick={() => setProfileOpen(false)} className="fixed inset-0 z-40 cursor-default" />
+                            <div className="absolute right-0 z-50 mt-1.5 w-44 overflow-hidden rounded-lg border border-[#e3e6ee] bg-white py-1 shadow-xl">
+                                <Link to="/admin/profile" onClick={() => setProfileOpen(false)} className="block px-3 py-2 text-[12.5px] text-[#1f2a47] hover:bg-[#f5f6fa]">
+                                    Profile
+                                </Link>
+                                <button onClick={logout} className="block w-full px-3 py-2 text-left text-[12.5px] text-rose-600 hover:bg-rose-50">
+                                    Log out
+                                </button>
+                            </div>
+                        </>
+                    )}
+                </div>
+            </div>
+        </header>
+    );
+}
+
+export default function AdminLayout() {
+    const { logout } = useAuth();
+    const [menuOpen, setMenuOpen] = useState(false);
+    const [collapsed, setCollapsed] = useState(() => localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "true");
+    const closeMenu = () => setMenuOpen(false);
+    const toggleCollapsed = () => {
+        setCollapsed((value) => {
+            const next = !value;
+            localStorage.setItem(SIDEBAR_COLLAPSED_KEY, String(next));
+            return next;
+        });
+    };
+
+    return (
+        <AdminPageHeaderProvider>
+            <div className="min-h-screen bg-[#f5f6fa] sm:flex">
+                {/* Above 640px: a real sidebar, icon-only until 1000px, full labels from 1000px up -
+                    unless manually collapsed, which keeps it icon-only past 1000px too. */}
+                <aside className={`sticky top-0 hidden h-screen w-12 shrink-0 flex-col border-r border-[#e3e6ee] bg-white sm:flex ${collapsed ? "" : "amd:w-[184px]"}`}>
+                    <SidebarContent closeMenu={closeMenu} logout={logout} collapsed={collapsed} onToggleCollapsed={toggleCollapsed} />
+                </aside>
+
+                {/* 640px and below: off-canvas drawer opened from the topbar's menu button. */}
+                {menuOpen && (
+                    <div className="fixed inset-0 z-40 sm:hidden">
+                        <button onClick={closeMenu} aria-label="Close navigation" className="absolute inset-0 bg-[#1f2a47]/35" />
+                        <aside className="relative flex h-full w-[min(15rem,82vw)] flex-col border-r border-[#e3e6ee] bg-white shadow-2xl">
+                            <SidebarContent closeMenu={closeMenu} logout={logout} fullLabels />
+                        </aside>
+                    </div>
+                )}
+
+                <div className="min-w-0 flex-1">
+                    <AdminTopbar onOpenMenu={() => setMenuOpen(true)} />
+                    <main className="admin-page min-h-[calc(100vh-46px)] px-[14px] py-[10px]">
+                        <div className="mx-auto w-full max-w-7xl">
+                            <Outlet />
+                        </div>
+                    </main>
+                </div>
+            </div>
+        </AdminPageHeaderProvider>
     );
 }

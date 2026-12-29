@@ -3,14 +3,14 @@ import * as missionsApi from "../../api/missions.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import Button from "../../components/Button.jsx";
 import Modal from "../../components/Modal.jsx";
 import FormField, { adminInputClass } from "../../components/FormField.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
-import Pill from "../../components/Pill.jsx";
-import StatCard from "../../components/StatCard.jsx";
+import AdminChip from "../../components/admin/AdminChip.jsx";
+import AdminStatCard from "../../components/admin/AdminStatCard.jsx";
 import Icon from "../../components/Icon.jsx";
+import { useAdminPageHeader } from "../../layouts/AdminPageHeaderContext.jsx";
 
 const METRIC_LABEL = {
     lessons_completed: "Lessons completed",
@@ -38,6 +38,11 @@ export default function AdminMissions() {
     };
 
     useEffect(load, []);
+    useAdminPageHeader({
+        title: "Missions",
+        description: "Daily/weekly challenges students complete for points - create your own alongside the built-in ones.",
+        breadcrumb: [{ label: "Dashboard", to: "/admin" }, { label: "Missions" }]
+    });
 
     const toggleActive = async (mission) => {
         try {
@@ -66,16 +71,10 @@ export default function AdminMissions() {
 
     return (
         <div>
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Missions" }]} />
-            <div className="mb-4">
-                <h2 className="text-lg font-bold text-[#1f2b47]">Missions</h2>
-                <p className="mt-0.5 text-xs text-[#6b7589]">Daily/weekly challenges students complete for points - create your own alongside the built-in ones.</p>
-            </div>
-
             <div className="mb-5 grid grid-cols-3 gap-3 sm:max-w-md">
-                <StatCard label="Built-in" value={builtIn.length} icon={<Icon name="trophy" />} color="blue" />
-                <StatCard label="Custom missions" value={missions.length} icon={<Icon name="star" />} color="purple" />
-                <StatCard label="Active" value={missions.filter((m) => m.is_active).length} icon={<Icon name="checkCircle" />} color="green" />
+                <AdminStatCard label="Built-in" value={builtIn.length} icon={<Icon name="trophy" />} color="blue" />
+                <AdminStatCard label="Custom missions" value={missions.length} icon={<Icon name="star" />} color="purple" />
+                <AdminStatCard label="Active" value={missions.filter((m) => m.is_active).length} icon={<Icon name="checkCircle" />} color="green" />
             </div>
 
             <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-[#8a94a6]">Built-in missions (fixed, not editable)</h3>
@@ -127,7 +126,7 @@ export default function AdminMissions() {
                                     <td className="px-5 py-4 text-[#6b7589]">{mission.points}</td>
                                     <td className="px-5 py-4">
                                         <button onClick={() => toggleActive(mission)}>
-                                            <Pill tone={mission.is_active ? "success" : "neutral"}>{mission.is_active ? "Active" : "Inactive"}</Pill>
+                                            <AdminChip tone={mission.is_active ? "success" : "neutral"}>{mission.is_active ? "Active" : "Inactive"}</AdminChip>
                                         </button>
                                     </td>
                                     <td className="px-5 py-4 text-right text-xs font-semibold">
@@ -195,7 +194,7 @@ function MissionFormModal({ target, onClose, onSaved }) {
     };
 
     return (
-        <Modal open={Boolean(target)} onClose={onClose} title={isEdit ? "Edit mission" : "Create mission"} maxWidth="max-w-md">
+        <Modal open={Boolean(target)} onClose={onClose} title={isEdit ? "Edit mission" : "Create mission"} maxWidth="max-w-md" tone="admin">
             <form onSubmit={save}>
                 <FormField label="Title">
                     <input className={adminInputClass} value={fields.title} onChange={(e) => setFields({ ...fields, title: e.target.value })} required maxLength={255} autoFocus />

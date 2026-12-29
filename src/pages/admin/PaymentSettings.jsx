@@ -3,11 +3,16 @@ import * as paymentsApi from "../../api/payments.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { LoadingSpinner, ErrorState } from "../../components/Feedback.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import Button from "../../components/Button.jsx";
 import FormField, { adminInputClass } from "../../components/FormField.jsx";
+import { useAdminPageHeader } from "../../layouts/AdminPageHeaderContext.jsx";
 
 export default function PaymentSettings() {
+    useAdminPageHeader({
+        title: "Payment settings",
+        description: "These bank details and QR code are shown to students enrolling in a paid course, so they know how to pay before uploading their proof of payment.",
+        breadcrumb: [{ label: "Dashboard", to: "/admin" }, { label: "Payments", to: "/admin/payments" }, { label: "Payment settings" }]
+    });
     const { user } = useAuth();
     const isSuperAdmin = user?.role === "super_admin";
     const [loading, setLoading] = useState(true);
@@ -63,15 +68,6 @@ export default function PaymentSettings() {
 
     return (
         <div className="max-w-xl">
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Payments", to: "/admin/payments" }, { label: "Payment settings" }]} />
-            <div className="mb-5">
-                <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Payment settings</h2>
-                <p className="mt-1 text-sm text-[#6b7589]">
-                    These bank details and QR code are shown to students enrolling in a paid course, so they know how to
-                    pay before uploading their proof of payment.
-                </p>
-            </div>
-
             {error && (
                 <div className="mb-4">
                     <ErrorState message={error} onRetry={load} />

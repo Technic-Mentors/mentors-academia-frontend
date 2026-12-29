@@ -3,12 +3,12 @@ import { Link } from "react-router-dom";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
 import * as certificatesApi from "../../api/certificates.js";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
-import Pagination from "../../components/Pagination.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
+import AdminPagination from "../../components/admin/AdminPagination.jsx";
 import CertificateViewerModal from "../../components/CertificateViewerModal.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import StatCard from "../../components/StatCard.jsx";
+import AdminStatCard from "../../components/admin/AdminStatCard.jsx";
 import Icon from "../../components/Icon.jsx";
+import { useAdminPageHeader } from "../../layouts/AdminPageHeaderContext.jsx";
 
 export default function AdminCertificates() {
     const [search, setSearch] = useState("");
@@ -16,6 +16,11 @@ export default function AdminCertificates() {
     const [certStats, setCertStats] = useState(null);
     const fetcher = (params) => certificatesApi.listAllCertificates(params);
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(fetcher, {});
+    useAdminPageHeader({
+        title: "Certificates",
+        description: "Every certificate issued across the platform. Students receive theirs automatically the moment they finish a course.",
+        breadcrumb: [{ label: "Dashboard", to: "/admin" }, { label: "Certificates" }]
+    });
 
     useEffect(() => {
         const monthStart = new Date();
@@ -39,19 +44,10 @@ export default function AdminCertificates() {
 
     return (
         <div>
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Certificates" }]} />
-            <div className="mb-4">
-                <h2 className="text-lg font-bold text-[#1f2b47]">Certificates</h2>
-                <p className="mt-0.5 text-xs text-[#6b7589]">
-                    Every certificate issued across the platform. Students receive theirs automatically the moment
-                    they finish a course.
-                </p>
-            </div>
-
             {certStats && (
                 <div className="mb-4 grid grid-cols-2 gap-3 sm:max-w-xs">
-                    <StatCard label="Total issued" value={certStats.total} icon={<Icon name="trophy" />} color="green" />
-                    <StatCard label="This month" value={certStats.thisMonth} icon={<Icon name="clock" />} color="blue" />
+                    <AdminStatCard label="Total issued" value={certStats.total} icon={<Icon name="trophy" />} color="green" />
+                    <AdminStatCard label="This month" value={certStats.thisMonth} icon={<Icon name="clock" />} color="blue" />
                 </div>
             )}
 
@@ -124,9 +120,9 @@ export default function AdminCertificates() {
                             ))}
                         </tbody>
                     </table>
+                    <AdminPagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
                 </div>
             )}
-            <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
 
             <CertificateViewerModal
                 tone="admin"

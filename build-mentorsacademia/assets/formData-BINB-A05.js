@@ -1,0 +1,1 @@
+function r(o={},f={}){const t=new FormData;for(const[n,e]of Object.entries(o))e==null||e===""||t.append(n,typeof e=="object"?JSON.stringify(e):e);for(const[n,e]of Object.entries(f))e&&t.append(n,e);return t}export{r as t};

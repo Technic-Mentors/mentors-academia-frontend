@@ -8,8 +8,8 @@ import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedbac
 import Button from "../../components/Button.jsx";
 import Modal from "../../components/Modal.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
-import Pagination from "../../components/Pagination.jsx";
-import FormField, { inputClass } from "../../components/FormField.jsx";
+import InstructorPagination from "../../components/instructor/InstructorPagination.jsx";
+import FormField, { instructorInputClass as inputClass } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 
 export default function InstructorTasks() {
@@ -44,8 +44,8 @@ export default function InstructorTasks() {
     return (
         <div className="max-w-2xl">
             <div className="mb-5 flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-[#26392e]">Tasks</h2>
-                <Button onClick={() => setTaskModal({ mode: "add" })}>+ Assign task</Button>
+                <h2 className="text-base font-semibold text-[#26392e]">Tasks</h2>
+                <Button tone="instructor" onClick={() => setTaskModal({ mode: "add" })}>+ Assign task</Button>
             </div>
 
             {data.length === 0 ? (
@@ -117,17 +117,17 @@ export default function InstructorTasks() {
                             </div>
                         ))}
                     </div>
+
+                    <InstructorPagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
                 </div>
             )}
-            <div className="mt-3">
-                <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
-            </div>
 
             <TaskFormModal courseId={courseId} target={taskModal} onClose={() => setTaskModal(null)} onSaved={() => { setTaskModal(null); refetch(); }} />
 
             <RubricModal task={rubricTarget} onClose={() => setRubricTarget(null)} />
 
             <ConfirmDialog
+                tone="instructor"
                 open={Boolean(deleteTarget)}
                 onClose={() => setDeleteTarget(null)}
                 onConfirm={confirmDelete}
@@ -196,7 +196,7 @@ function TaskFormModal({ courseId, target, onClose, onSaved }) {
     };
 
     return (
-        <Modal open={open} onClose={onClose} title={isEdit ? "Edit task" : "Assign a new task"}>
+        <Modal open={open} onClose={onClose} title={isEdit ? "Edit task" : "Assign a new task"} tone="instructor">
             <form onSubmit={submit}>
                 {error && <p className="mb-3 text-sm font-medium text-rose-600">{error}</p>}
                 <FormField label="Title">
@@ -230,10 +230,10 @@ function TaskFormModal({ courseId, target, onClose, onSaved }) {
                     )}
                 </FormField>
                 <div className="flex justify-end gap-2">
-                    <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
+                    <Button tone="instructor" type="button" variant="secondary" onClick={onClose} disabled={saving}>
                         Cancel
                     </Button>
-                    <Button type="submit" disabled={saving}>
+                    <Button tone="instructor" type="submit" disabled={saving}>
                         {saving ? "Saving..." : isEdit ? "Save changes" : "Assign task"}
                     </Button>
                 </div>
@@ -276,7 +276,7 @@ function RubricModal({ task, onClose }) {
     };
 
     return (
-        <Modal open={open} onClose={onClose} title={task ? `Rubric for "${task.title}"` : "Rubric"} maxWidth="max-w-lg">
+        <Modal open={open} onClose={onClose} title={task ? `Rubric for "${task.title}"` : "Rubric"} maxWidth="max-w-lg" tone="instructor">
             <p className="mb-4 text-xs text-[#8a948b]">
                 Optional - define grading criteria. When grading, scores per criterion must add up to the total marks you enter.
                 {task?.total_marks ? ` This task's total: ${task.total_marks}.` : ""}
@@ -311,10 +311,10 @@ function RubricModal({ task, onClose }) {
                     <span className="text-xs text-[#8a948b]">Total: {totalMax}</span>
                 </div>
                 <div className="mt-6 flex justify-end gap-2">
-                    <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
+                    <Button tone="instructor" type="button" variant="secondary" onClick={onClose} disabled={saving}>
                         Cancel
                     </Button>
-                    <Button type="submit" disabled={saving}>
+                    <Button tone="instructor" type="submit" disabled={saving}>
                         {saving ? "Saving..." : "Save rubric"}
                     </Button>
                 </div>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createCourse, updateCourse } from "../api/courses.js";
 import { listCategories } from "../api/categories.js";
 import { apiErrorMessage } from "../api/client.js";
-import FormField, { inputClass, adminInputClass, AdminUploadBox } from "./FormField.jsx";
+import FormField, { inputClass, adminInputClass, instructorInputClass, AdminUploadBox } from "./FormField.jsx";
 import Button from "./Button.jsx";
 
 const splitLines = (text) =>
@@ -55,7 +55,7 @@ export default function CourseForm({ tone = "default", course, onSaved, onCancel
     );
     const [thumbnail, setThumbnail] = useState(null);
     const [preview, setPreview] = useState(course?.thumbnail_url || "");
-    const fieldClass = tone === "admin" ? adminInputClass : inputClass;
+    const fieldClass = tone === "admin" ? adminInputClass : tone === "instructor" ? instructorInputClass : inputClass;
 
     useEffect(() => {
         listCategories().then(setCategories).catch(() => {});
@@ -168,7 +168,7 @@ export default function CourseForm({ tone = "default", course, onSaved, onCancel
                 <textarea className={fieldClass} rows={2} value={fields.targetAudience} onChange={update("targetAudience")} />
             </FormField>
             <FormField label="Thumbnail">
-                {tone === "admin" ? (
+                {tone === "admin" || tone === "instructor" ? (
                     <AdminUploadBox preview={preview} onChange={(e) => setThumbnail(e.target.files?.[0] || null)} accept="image/png,image/jpeg,image/webp" />
                 ) : (
                     <>

@@ -10,7 +10,7 @@ import { isYoutubeUrl } from "../../utils/youtube.js";
 import Button from "../../components/Button.jsx";
 import Modal from "../../components/Modal.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
-import FormField, { inputClass } from "../../components/FormField.jsx";
+import FormField, { instructorInputClass as inputClass } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import Icon from "../../components/Icon.jsx";
 
@@ -56,7 +56,7 @@ export default function CourseCurriculum() {
         <div>
             <div className="mb-3 flex items-center justify-between">
                 <h3 className="font-medium text-[#344638]">Curriculum</h3>
-                <Button variant="secondary" onClick={() => setModuleModal({ mode: "add" })}>
+                <Button tone="instructor" variant="secondary" onClick={() => setModuleModal({ mode: "add" })}>
                     + Add module
                 </Button>
             </div>
@@ -119,6 +119,7 @@ export default function CourseCurriculum() {
             <ResourcesModal target={resourcesModal} onClose={() => setResourcesModal(null)} onChanged={reload} />
 
             <ConfirmDialog
+                tone="instructor"
                 open={Boolean(deleteModuleTarget)}
                 onClose={() => setDeleteModuleTarget(null)}
                 onConfirm={confirmDeleteModule}
@@ -129,6 +130,7 @@ export default function CourseCurriculum() {
             />
 
             <ConfirmDialog
+                tone="instructor"
                 open={Boolean(deleteLessonTarget)}
                 onClose={() => setDeleteLessonTarget(null)}
                 onConfirm={confirmDeleteLesson}
@@ -233,7 +235,7 @@ function ModuleFormModal({ target, courseId, onClose, onSaved }) {
     };
 
     return (
-        <Modal open={open} onClose={onClose} title={isEdit ? "Edit module" : "Add module"} maxWidth="max-w-sm">
+        <Modal open={open} onClose={onClose} title={isEdit ? "Edit module" : "Add module"} maxWidth="max-w-sm" tone="instructor">
             <form onSubmit={submit}>
                 {error && <p className="mb-3 text-sm font-medium text-rose-600">{error}</p>}
                 <FormField label="Module title">
@@ -250,10 +252,10 @@ function ModuleFormModal({ target, courseId, onClose, onSaved }) {
                     />
                 </FormField>
                 <div className="flex justify-end gap-2">
-                    <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
+                    <Button tone="instructor" type="button" variant="secondary" onClick={onClose} disabled={saving}>
                         Cancel
                     </Button>
-                    <Button type="submit" disabled={saving}>
+                    <Button tone="instructor" type="submit" disabled={saving}>
                         {saving ? "Saving..." : isEdit ? "Save changes" : "Add module"}
                     </Button>
                 </div>
@@ -328,7 +330,7 @@ function LessonFormModal({ target, onClose, onSaved }) {
     };
 
     return (
-        <Modal open={open} onClose={onClose} title={isEdit ? "Edit lesson" : "Add lesson"}>
+        <Modal open={open} onClose={onClose} title={isEdit ? "Edit lesson" : "Add lesson"} tone="instructor">
             <form onSubmit={submit}>
                 {error && <p className="mb-3 text-sm font-medium text-rose-600">{error}</p>}
                 <FormField label="Lesson title">
@@ -398,10 +400,10 @@ function LessonFormModal({ target, onClose, onSaved }) {
                     )}
                 </FormField>
                 <div className="flex justify-end gap-2">
-                    <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
+                    <Button tone="instructor" type="button" variant="secondary" onClick={onClose} disabled={saving}>
                         Cancel
                     </Button>
-                    <Button type="submit" disabled={saving}>
+                    <Button tone="instructor" type="submit" disabled={saving}>
                         {saving ? "Saving..." : isEdit ? "Save changes" : "Add lesson"}
                     </Button>
                 </div>
@@ -499,7 +501,7 @@ function QuizBuilderModal({ target, onClose, onSaved }) {
     };
 
     return (
-        <Modal open={open} onClose={onClose} title={target ? `Quiz for "${target.lesson.title}"` : "Quiz"} maxWidth="max-w-2xl">
+        <Modal open={open} onClose={onClose} title={target ? `Quiz for "${target.lesson.title}"` : "Quiz"} maxWidth="max-w-2xl" tone="instructor">
             {loading ? (
                 <p className="text-sm text-[#8a948b]">Loading...</p>
             ) : (
@@ -595,10 +597,10 @@ function QuizBuilderModal({ target, onClose, onSaved }) {
                             <span />
                         )}
                         <div className="flex gap-2">
-                            <Button type="button" variant="secondary" onClick={onClose} disabled={saving}>
+                            <Button tone="instructor" type="button" variant="secondary" onClick={onClose} disabled={saving}>
                                 Cancel
                             </Button>
-                            <Button type="submit" disabled={saving}>
+                            <Button tone="instructor" type="submit" disabled={saving}>
                                 {saving ? "Saving..." : "Save quiz"}
                             </Button>
                         </div>
@@ -684,7 +686,7 @@ function DiscussionModal({ target, onClose }) {
     };
 
     return (
-        <Modal open={open} onClose={onClose} title={target ? `Q&A for "${target.lesson.title}"` : "Q&A"} maxWidth="max-w-2xl">
+        <Modal open={open} onClose={onClose} title={target ? `Q&A for "${target.lesson.title}"` : "Q&A"} maxWidth="max-w-2xl" tone="instructor">
             {error && <p className="mb-3 text-sm font-medium text-rose-600">{error}</p>}
             {loading ? (
                 <p className="text-sm text-[#8a948b]">Loading...</p>
@@ -738,6 +740,7 @@ function DiscussionModal({ target, onClose }) {
                                     maxLength={2000}
                                 />
                                 <Button
+                                    tone="instructor"
                                     type="button"
                                     variant="secondary"
                                     onClick={() => postAnswer(question.id)}
@@ -819,7 +822,7 @@ function ResourcesModal({ target, onClose, onChanged }) {
     };
 
     return (
-        <Modal open={open} onClose={onClose} title={target ? `Resources for "${target.lesson.title}"` : "Resources"} maxWidth="max-w-lg">
+        <Modal open={open} onClose={onClose} title={target ? `Resources for "${target.lesson.title}"` : "Resources"} maxWidth="max-w-lg" tone="instructor">
             {error && <p className="mb-3 text-sm font-medium text-rose-600">{error}</p>}
             {loading ? (
                 <p className="text-sm text-[#8a948b]">Loading...</p>
@@ -852,7 +855,7 @@ function ResourcesModal({ target, onClose, onChanged }) {
                     <input type="file" accept=".pdf,.doc,.docx,.zip" onChange={(e) => setFile(e.target.files?.[0] || null)} />
                 </FormField>
                 <div className="flex justify-end">
-                    <Button type="submit" disabled={!file || uploading}>
+                    <Button tone="instructor" type="submit" disabled={!file || uploading}>
                         {uploading ? "Uploading..." : "Add resource"}
                     </Button>
                 </div>

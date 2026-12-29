@@ -9,13 +9,13 @@ import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedbac
 import Button from "../../components/Button.jsx";
 import Modal from "../../components/Modal.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
-import Pagination from "../../components/Pagination.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
+import AdminPagination from "../../components/admin/AdminPagination.jsx";
 import FormField, { adminInputClass, AdminUploadBox } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import StatCard from "../../components/StatCard.jsx";
+import AdminStatCard from "../../components/admin/AdminStatCard.jsx";
 import Icon from "../../components/Icon.jsx";
+import { useAdminPageHeader } from "../../layouts/AdminPageHeaderContext.jsx";
 
 export default function AdminLearningPaths() {
     const toast = useToast();
@@ -24,6 +24,11 @@ export default function AdminLearningPaths() {
         {}
     );
     const stats = useListStats(learningPathsApi.listPathsForAdmin, ["published", "draft"], { dateFrom: params.dateFrom, dateTo: params.dateTo });
+    useAdminPageHeader({
+        title: "Learning paths",
+        description: "Bundle several published courses into a sequential specialization. Completing every course in a path issues a combined specialization certificate.",
+        breadcrumb: [{ label: "Dashboard", to: "/admin" }, { label: "Learning paths" }]
+    });
     const [formTarget, setFormTarget] = useState(null); // null = closed, {} = add, {id,...} = edit
     const [coursesTarget, setCoursesTarget] = useState(null);
     const [deleteTarget, setDeleteTarget] = useState(null);
@@ -55,20 +60,11 @@ export default function AdminLearningPaths() {
 
     return (
         <div>
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Learning paths" }]} />
-            <div className="mb-4">
-                <h2 className="text-lg font-bold text-[#1f2b47]">Learning paths</h2>
-                <p className="mt-0.5 max-w-lg text-xs text-[#6b7589]">
-                    Bundle several published courses into a sequential specialization. Completing every course in a
-                    path issues a combined specialization certificate.
-                </p>
-            </div>
-
             {stats && (
                 <div className="mb-4 grid grid-cols-3 gap-3 sm:max-w-lg">
-                    <StatCard label="Total paths" value={stats.total} icon={<Icon name="graduationCap" />} color="blue" />
-                    <StatCard label="Published" value={stats.published} icon={<Icon name="checkCircle" />} color="green" />
-                    <StatCard label="Draft" value={stats.draft} icon={<Icon name="clock" />} color="orange" />
+                    <AdminStatCard label="Total paths" value={stats.total} icon={<Icon name="graduationCap" />} color="blue" />
+                    <AdminStatCard label="Published" value={stats.published} icon={<Icon name="checkCircle" />} color="green" />
+                    <AdminStatCard label="Draft" value={stats.draft} icon={<Icon name="clock" />} color="orange" />
                 </div>
             )}
 
@@ -129,9 +125,9 @@ export default function AdminLearningPaths() {
                             ))}
                         </tbody>
                     </table>
+                    <AdminPagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
                 </div>
             )}
-            <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
 
             <PathFormModal target={formTarget} onClose={() => setFormTarget(null)} onSaved={refetch} />
             <PathCoursesModal target={coursesTarget} onClose={() => setCoursesTarget(null)} onSaved={refetch} />
@@ -199,7 +195,7 @@ function PathFormModal({ target, onClose, onSaved }) {
     };
 
     return (
-        <Modal open={open} onClose={onClose} title={isEdit ? "Edit learning path" : "Add learning path"} maxWidth="max-w-md">
+        <Modal open={open} onClose={onClose} title={isEdit ? "Edit learning path" : "Add learning path"} maxWidth="max-w-md" tone="admin">
             <form onSubmit={submit}>
                 {error && <p className="mb-4 text-sm font-medium text-rose-600">{error}</p>}
                 <FormField label="Title">
@@ -275,7 +271,7 @@ function PathCoursesModal({ target, onClose, onSaved }) {
     };
 
     return (
-        <Modal open={open} onClose={onClose} title={target ? `Courses in "${target.title}"` : "Courses"} maxWidth="max-w-2xl">
+        <Modal open={open} onClose={onClose} title={target ? `Courses in "${target.title}"` : "Courses"} maxWidth="max-w-2xl" tone="admin">
             {error && <p className="mb-3 text-sm font-medium text-rose-600">{error}</p>}
             <div className="grid gap-4 sm:grid-cols-2">
                 <div>

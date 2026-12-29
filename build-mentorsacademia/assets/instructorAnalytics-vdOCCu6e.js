@@ -1,0 +1,1 @@
+import{m as a,n,bX as r,bY as o}from"./index-K9c-yh2l.js";const c=e=>a.get(`/instructor/courses/${e}/performance`).then(t=>t.data.data).catch(t=>{if(!n(t))throw t;return r(e)}),g=e=>a.get(`/instructor/courses/${e}/engagement`).then(t=>t.data.data).catch(t=>{if(!n(t))throw t;return o(e)});export{g as a,c as g};

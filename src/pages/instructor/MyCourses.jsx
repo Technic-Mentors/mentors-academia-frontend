@@ -2,15 +2,16 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
 import { listMyCourses, getMyCourseStats } from "../../api/courses.js";
-import Pagination from "../../components/Pagination.jsx";
-import Pill from "../../components/Pill.jsx";
+import InstructorPagination from "../../components/instructor/InstructorPagination.jsx";
+import InstructorChip from "../../components/instructor/InstructorChip.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Button from "../../components/Button.jsx";
-import StatCard from "../../components/StatCard.jsx";
+import InstructorStatCard from "../../components/instructor/InstructorStatCard.jsx";
 import CourseTopicTile from "../../components/CourseTopicTile.jsx";
 import Icon from "../../components/Icon.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
 import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
+import { useInstructorPageHeader } from "../../layouts/InstructorPageHeaderContext.jsx";
 
 const STATUS_TONE = {
     draft: "neutral",
@@ -21,6 +22,7 @@ const STATUS_TONE = {
 };
 
 export default function InstructorMyCourses() {
+    useInstructorPageHeader({ title: "Manage Your Courses", description: "Create, update and track your courses with ease." });
     const [search, setSearch] = useState("");
     const [stats, setStats] = useState(null);
     const [filtersOpen, setFiltersOpen] = useFilterToggle();
@@ -41,20 +43,15 @@ export default function InstructorMyCourses() {
 
     return (
         <div>
-            <div className="fade-up relative mb-5 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e7ece5] bg-gradient-to-br from-[#eef6ef] to-[#dff0e1] px-5 py-4 sm:px-7 sm:py-5">
-                <div className="min-w-0">
-                    <h2 className="text-2xl font-semibold tracking-tight text-[#26392e]">Manage Your Courses</h2>
-                    <p className="mt-1 text-sm text-[#52664f]">Create, update and track your courses with ease.</p>
-                    <Link to="/instructor/courses/new" className="mt-4 inline-block">
-                        <Button>+ Create New Course</Button>
-                    </Link>
-                </div>
-                <img src="/assets/illustrations/become-an-instructor.png" alt="" className="hidden h-32 w-auto shrink-0 object-contain sm:block" />
+            <div className="mb-4 flex justify-end">
+                <Link to="/instructor/courses/new">
+                    <Button tone="instructor">+ Create New Course</Button>
+                </Link>
             </div>
 
             {stats && (
                 <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <StatCard
+                    <InstructorStatCard
                         label="Total courses"
                         value={stats.total}
                         icon={<Icon name="book" />}
@@ -65,7 +62,7 @@ export default function InstructorMyCourses() {
                             setFiltersOpen(true);
                         }}
                     />
-                    <StatCard
+                    <InstructorStatCard
                         label="Published"
                         value={stats.published}
                         icon={<Icon name="checkCircle" />}
@@ -76,7 +73,7 @@ export default function InstructorMyCourses() {
                             setFiltersOpen(true);
                         }}
                     />
-                    <StatCard
+                    <InstructorStatCard
                         label="Pending review"
                         value={stats.pendingReview}
                         icon={<Icon name="clock" />}
@@ -88,7 +85,7 @@ export default function InstructorMyCourses() {
                             setFiltersOpen(true);
                         }}
                     />
-                    <StatCard
+                    <InstructorStatCard
                         label="Total students"
                         value={stats.totalStudents}
                         icon={<Icon name="graduationCap" />}
@@ -100,9 +97,8 @@ export default function InstructorMyCourses() {
 
             <div id="your-courses" className="mb-4 flex flex-wrap items-center justify-between gap-3 scroll-mt-6">
                 <div>
-                    <p className="text-xs font-bold uppercase tracking-[.18em] text-[#71927b]">Your courses</p>
-                    <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#26392e]">My courses</h2>
-                    <p className="mt-1 text-sm text-[#7b877d]">Everything you've created, whatever stage it's at.</p>
+                    <h2 className="text-base font-semibold tracking-tight text-[#26392e]">My courses</h2>
+                    <p className="mt-0.5 text-xs text-[#7b877d]">Everything you've created, whatever stage it's at.</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                     <input
@@ -156,7 +152,7 @@ export default function InstructorMyCourses() {
                             <div className="p-4">
                                 <div className="flex items-start justify-between gap-2">
                                     <p className="truncate font-semibold text-[#26392e]">{course.title}</p>
-                                    <Pill tone={STATUS_TONE[course.status]}>{course.status.replaceAll("_", " ")}</Pill>
+                                    <InstructorChip tone={STATUS_TONE[course.status]}>{course.status.replaceAll("_", " ")}</InstructorChip>
                                 </div>
                                 <p className="mt-1 text-xs text-[#8a948b]">{course.category_name}</p>
                                 <p className="mt-2 flex items-center gap-1 text-xs font-medium text-[#6c7f6e]">
@@ -174,7 +170,7 @@ export default function InstructorMyCourses() {
             )}
 
             <div className="mt-4">
-                <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
+                <InstructorPagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
             </div>
         </div>
     );

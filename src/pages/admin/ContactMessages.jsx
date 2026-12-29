@@ -5,17 +5,17 @@ import * as contactApi from "../../api/contact.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
-import Pagination from "../../components/Pagination.jsx";
+import AdminPagination from "../../components/admin/AdminPagination.jsx";
 import Modal from "../../components/Modal.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import Button from "../../components/Button.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
-import Pill from "../../components/Pill.jsx";
+import AdminChip from "../../components/admin/AdminChip.jsx";
 import FormField, { adminInputClass } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import StatCard from "../../components/StatCard.jsx";
+import AdminStatCard from "../../components/admin/AdminStatCard.jsx";
 import Icon from "../../components/Icon.jsx";
+import { useAdminPageHeader } from "../../layouts/AdminPageHeaderContext.jsx";
 
 function truncate(text, max = 70) {
     if (!text) return "";
@@ -23,6 +23,7 @@ function truncate(text, max = 70) {
 }
 
 export default function ContactMessages() {
+    useAdminPageHeader({ title: "Contact messages", description: "Read and manage messages submitted through the public website.", breadcrumb: [{ label: "Dashboard", to: "/admin" }, { label: "Contact messages" }] });
     const toast = useToast();
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(contactApi.listContactMessages, { limit: 10 });
     const stats = useListStats(contactApi.listContactMessages, ["new", "read"], { dateFrom: params.dateFrom, dateTo: params.dateTo });
@@ -54,17 +55,11 @@ export default function ContactMessages() {
 
     return (
         <div>
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Contact messages" }]} />
-            <div className="mb-4">
-                <h2 className="text-lg font-bold text-[#1f2b47]">Contact messages</h2>
-                <p className="mt-0.5 text-xs text-[#6b7589]">Read and manage messages submitted through the public website.</p>
-            </div>
-
             {stats && (
                 <div className="mb-4 grid grid-cols-3 gap-3 sm:max-w-md">
-                    <StatCard label="Total" value={stats.total} icon={<Icon name="mail" />} color="blue" />
-                    <StatCard label="Unread" value={stats.new} icon={<Icon name="bell" />} color="orange" />
-                    <StatCard label="Read" value={stats.read} icon={<Icon name="checkCircle" />} color="green" />
+                    <AdminStatCard label="Total" value={stats.total} icon={<Icon name="mail" />} color="blue" />
+                    <AdminStatCard label="Unread" value={stats.new} icon={<Icon name="bell" />} color="orange" />
+                    <AdminStatCard label="Read" value={stats.read} icon={<Icon name="checkCircle" />} color="green" />
                 </div>
             )}
 
@@ -111,7 +106,7 @@ export default function ContactMessages() {
                                     </td>
                                     <td className="px-5 py-4 text-xs text-[#8a94a6]">{item.created_at ? new Date(item.created_at).toLocaleDateString() : ""}</td>
                                     <td className="px-5 py-4">
-                                        <Pill tone={item.status === "new" ? "warning" : "neutral"}>{item.status === "new" ? "Unread" : "Read"}</Pill>
+                                        <AdminChip tone={item.status === "new" ? "warning" : "neutral"}>{item.status === "new" ? "Unread" : "Read"}</AdminChip>
                                     </td>
                                     <td className="px-5 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                                         <ActionMenu tone="admin">
@@ -126,9 +121,9 @@ export default function ContactMessages() {
                             ))}
                         </tbody>
                     </table>
+                    <AdminPagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
                 </div>
             )}
-            <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
 
             <ViewMessageModal
                 message={viewTarget}
@@ -157,7 +152,7 @@ export default function ContactMessages() {
 
 function ViewMessageModal({ message, onClose, onReply }) {
     return (
-        <Modal open={Boolean(message)} onClose={onClose} title={message?.subject || "Message"}>
+        <Modal open={Boolean(message)} onClose={onClose} title={message?.subject || "Message"} tone="admin">
             {message && (
                 <div>
                     <p className="text-sm text-[#6b7589]">
@@ -220,7 +215,7 @@ function ReplyModal({ message, onClose, onSent }) {
     };
 
     return (
-        <Modal open={open} onClose={handleClose} title={message ? `Reply to ${message.name}` : "Reply"}>
+        <Modal open={open} onClose={handleClose} title={message ? `Reply to ${message.name}` : "Reply"} tone="admin">
             {message && (
                 <form onSubmit={send}>
                     <p className="mb-4 rounded-xl bg-[#f6f7fa] p-3 text-xs text-[#6b7589]">

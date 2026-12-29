@@ -27,7 +27,7 @@ export default function Engagement() {
 
     return (
         <div>
-            <h2 className="mb-3 text-lg font-semibold text-[#26392e]">Engagement Overview</h2>
+            <h2 className="mb-3 text-base font-semibold text-[#26392e]">Engagement Overview</h2>
             <div className="mb-5 grid grid-cols-2 gap-3 sm:max-w-sm">
                 <div className="rounded-xl border border-[#e7ece5] bg-white p-3 text-center">
                     <p className="text-lg font-bold text-[#26392e]">{data.summary.enrolledCount}</p>

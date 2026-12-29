@@ -5,20 +5,21 @@ import * as instructorsApi from "../../api/instructors.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
-import Pagination from "../../components/Pagination.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
+import AdminPagination from "../../components/admin/AdminPagination.jsx";
 import PromptDialog from "../../components/PromptDialog.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import Pill from "../../components/Pill.jsx";
+import AdminChip from "../../components/admin/AdminChip.jsx";
 import Modal from "../../components/Modal.jsx";
 import Button from "../../components/Button.jsx";
-import StatCard from "../../components/StatCard.jsx";
+import AdminStatCard from "../../components/admin/AdminStatCard.jsx";
 import Icon from "../../components/Icon.jsx";
+import { useAdminPageHeader } from "../../layouts/AdminPageHeaderContext.jsx";
 
 const STATUS_TONE = { pending: "warning", approved: "success", rejected: "danger" };
 
 export default function InstructorApplications() {
+    useAdminPageHeader({ title: "Instructor applications", description: "Every application to teach on Mentors Academia.", breadcrumb: [{ label: "Dashboard", to: "/admin" }, { label: "Instructor applications" }] });
     const toast = useToast();
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(instructorsApi.listApplications, {});
     const stats = useListStats(instructorsApi.listApplications, ["pending", "approved", "rejected"], { dateFrom: params.dateFrom, dateTo: params.dateTo });
@@ -55,18 +56,12 @@ export default function InstructorApplications() {
 
     return (
         <div>
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Instructor applications" }]} />
-            <div className="mb-4">
-                <h2 className="text-lg font-bold text-[#1f2b47]">Instructor applications</h2>
-                <p className="mt-0.5 text-xs text-[#6b7589]">Every application to teach on Mentors Academia.</p>
-            </div>
-
             {stats && (
                 <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <StatCard label="Total applications" value={stats.total} icon={<Icon name="graduationCap" />} color="blue" />
-                    <StatCard label="Pending" value={stats.pending} icon={<Icon name="clock" />} color="orange" />
-                    <StatCard label="Approved" value={stats.approved} icon={<Icon name="checkCircle" />} color="green" />
-                    <StatCard label="Rejected" value={stats.rejected} icon={<Icon name="trash" />} color="purple" />
+                    <AdminStatCard label="Total applications" value={stats.total} icon={<Icon name="graduationCap" />} color="blue" />
+                    <AdminStatCard label="Pending" value={stats.pending} icon={<Icon name="clock" />} color="orange" />
+                    <AdminStatCard label="Approved" value={stats.approved} icon={<Icon name="checkCircle" />} color="green" />
+                    <AdminStatCard label="Rejected" value={stats.rejected} icon={<Icon name="trash" />} color="purple" />
                 </div>
             )}
 
@@ -132,7 +127,7 @@ export default function InstructorApplications() {
                                         )}
                                     </td>
                                     <td className="px-5 py-4">
-                                        <Pill tone={STATUS_TONE[app.status] || "neutral"}>{app.status}</Pill>
+                                        <AdminChip tone={STATUS_TONE[app.status] || "neutral"}>{app.status}</AdminChip>
                                     </td>
                                     <td className="px-5 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                                         {app.status === "pending" ? (
@@ -150,9 +145,9 @@ export default function InstructorApplications() {
                             ))}
                         </tbody>
                     </table>
+                    <AdminPagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
                 </div>
             )}
-            <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
 
             <ApplicationDetailModal
                 app={viewTarget}
@@ -191,7 +186,7 @@ function ApplicationDetailModal({ app, onClose, onApprove, onReject }) {
     const socialEntries = Object.entries(socials).filter(([, url]) => url);
 
     return (
-        <Modal open={Boolean(app)} onClose={onClose} title="Instructor application" maxWidth="max-w-lg">
+        <Modal open={Boolean(app)} onClose={onClose} title="Instructor application" maxWidth="max-w-lg" tone="admin">
             {app && (
                 <div>
                     <div className="flex items-center gap-3">
@@ -206,9 +201,9 @@ function ApplicationDetailModal({ app, onClose, onApprove, onReject }) {
                             <p className="truncate font-semibold text-[#2c3752]">{app.applicant_name}</p>
                             <p className="truncate text-xs text-[#8a94a6]">{app.applicant_email}</p>
                         </div>
-                        <Pill tone={STATUS_TONE[app.status] || "neutral"} className="ml-auto shrink-0">
+                        <AdminChip tone={STATUS_TONE[app.status] || "neutral"} className="ml-auto shrink-0">
                             {app.status}
-                        </Pill>
+                        </AdminChip>
                     </div>
 
                     <dl className="mt-5 space-y-3 text-sm">

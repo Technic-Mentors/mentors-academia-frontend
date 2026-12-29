@@ -1,0 +1,1 @@
+const u=/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{6,})/;function o(t){return u.test(t||"")}function c(t){const e=u.exec(t||"");return e?`https://www.youtube.com/embed/${e[1]}`:null}export{c as g,o as i};

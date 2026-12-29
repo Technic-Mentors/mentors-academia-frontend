@@ -10,10 +10,11 @@ import { LoadingSpinner, ErrorState } from "../../components/Feedback.jsx";
 import Button from "../../components/Button.jsx";
 import Modal from "../../components/Modal.jsx";
 import CourseForm from "../../components/CourseForm.jsx";
-import Pill from "../../components/Pill.jsx";
+import InstructorChip from "../../components/instructor/InstructorChip.jsx";
 import CourseTopicTile from "../../components/CourseTopicTile.jsx";
-import FormField, { inputClass } from "../../components/FormField.jsx";
+import FormField, { instructorInputClass as inputClass } from "../../components/FormField.jsx";
 import Icon from "../../components/Icon.jsx";
+import { useInstructorPageHeader } from "../../layouts/InstructorPageHeaderContext.jsx";
 
 const STATUS_TONE = {
     draft: "neutral",
@@ -52,6 +53,7 @@ export default function CourseWorkspace() {
     const [editingDetails, setEditingDetails] = useState(false);
     const [announcementsOpen, setAnnouncementsOpen] = useState(false);
     const [rating, setRating] = useState(null);
+    useInstructorPageHeader({ title: course?.title || "Course workspace", description: "Manage this course's curriculum, students and settings." });
 
     const load = useCallback(() => {
         coursesApi
@@ -110,16 +112,16 @@ export default function CourseWorkspace() {
                 <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                         <h2 className="text-xl font-semibold text-[#26392e]">{course.title}</h2>
-                        <Pill tone={STATUS_TONE[course.status]}>{course.status.replaceAll("_", " ")}</Pill>
+                        <InstructorChip tone={STATUS_TONE[course.status]}>{course.status.replaceAll("_", " ")}</InstructorChip>
                     </div>
                     <p className="mt-1 truncate text-sm text-[#7b877d]">{course.description}</p>
                 </div>
-                <Button variant="secondary" onClick={() => setAnnouncementsOpen(true)}>
+                <Button tone="instructor" variant="secondary" onClick={() => setAnnouncementsOpen(true)}>
                     <Icon name="megaphone" className="mr-1.5 inline h-3.5 w-3.5" />
                     Announcements
                 </Button>
                 {canEditDetails && (
-                    <Button variant="secondary" onClick={() => setEditingDetails(true)}>
+                    <Button tone="instructor" variant="secondary" onClick={() => setEditingDetails(true)}>
                         Edit Details
                     </Button>
                 )}
@@ -160,9 +162,9 @@ export default function CourseWorkspace() {
             </div>
 
             <div className="mb-6 flex flex-wrap gap-3">
-                {statusAction && <Button onClick={handleStatusAction}>{statusAction.label}</Button>}
+                {statusAction && <Button tone="instructor" onClick={handleStatusAction}>{statusAction.label}</Button>}
                 {course.status === "published" && (
-                    <Button variant="secondary" onClick={generateCertificates}>
+                    <Button tone="instructor" variant="secondary" onClick={generateCertificates}>
                         Generate certificates
                     </Button>
                 )}
@@ -190,8 +192,9 @@ export default function CourseWorkspace() {
                 </div>
             </div>
 
-            <Modal open={editingDetails} onClose={() => setEditingDetails(false)} title="Edit course details">
+            <Modal open={editingDetails} onClose={() => setEditingDetails(false)} title="Edit course details" tone="instructor">
                 <CourseForm
+                    tone="instructor"
                     course={course}
                     onCancel={() => setEditingDetails(false)}
                     onSaved={() => {
@@ -265,7 +268,7 @@ function AnnouncementsModal({ courseId, open, onClose }) {
     };
 
     return (
-        <Modal open={open} onClose={onClose} title="Announcements" maxWidth="max-w-lg">
+        <Modal open={open} onClose={onClose} title="Announcements" maxWidth="max-w-lg" tone="instructor">
             <form onSubmit={post} className="mb-5 border-b border-[#f0f2ef] pb-5">
                 {error && <p className="mb-3 text-sm font-medium text-rose-600">{error}</p>}
                 <FormField label="Title">
@@ -275,7 +278,7 @@ function AnnouncementsModal({ courseId, open, onClose }) {
                     <textarea className={inputClass} rows={3} value={message} onChange={(e) => setMessage(e.target.value)} required maxLength={2000} />
                 </FormField>
                 <div className="flex justify-end">
-                    <Button type="submit" disabled={posting || !title.trim() || !message.trim()}>
+                    <Button tone="instructor" type="submit" disabled={posting || !title.trim() || !message.trim()}>
                         {posting ? "Posting..." : "Post announcement"}
                     </Button>
                 </div>

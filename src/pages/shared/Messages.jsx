@@ -8,9 +8,14 @@ import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedbac
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import Button from "../../components/Button.jsx";
 import PageHeader from "../../components/PageHeader.jsx";
+import { useAdminPageHeader } from "../../layouts/AdminPageHeaderContext.jsx";
+import { useInstructorPageHeader } from "../../layouts/InstructorPageHeaderContext.jsx";
 
 export default function Messages({ tone = "instructor", breadcrumbs }) {
     const toast = useToast();
+    // Both no-op outside their own portal (no matching Provider in the tree there).
+    useAdminPageHeader({ title: "Messages", description: "Conversations between instructors and their students.", breadcrumb: breadcrumbs });
+    useInstructorPageHeader({ title: "Messages", description: "Conversations with your enrolled students." });
     const [searchParams, setSearchParams] = useSearchParams();
     const [conversations, setConversations] = useState(null);
     const [error, setError] = useState("");
@@ -38,25 +43,11 @@ export default function Messages({ tone = "instructor", breadcrumbs }) {
 
     return (
         <div>
-            {breadcrumbs && <Breadcrumbs items={breadcrumbs} />}
+            {tone === "student" && breadcrumbs && <Breadcrumbs items={breadcrumbs} />}
 
             {tone === "student" ? (
                 <PageHeader title="Messages" subtitle="Conversations with your instructors, in one place." />
-            ) : tone === "admin" ? (
-                <div className="fade-up relative mb-5 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
-                    <div>
-                        <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Messages</h2>
-                        <p className="mt-1 text-sm text-[#6b7589]">Conversations between instructors and their students.</p>
-                    </div>
-                    <img src="/assets/admin/contact-messages.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
-                </div>
-            ) : (
-                <div className="mb-5">
-                    <p className="text-xs font-bold uppercase tracking-[.18em] text-[#71927b]">Stay in touch</p>
-                    <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#26392e]">Messages</h2>
-                    <p className="mt-1 text-sm text-[#7b877d]">Conversations with your enrolled students.</p>
-                </div>
-            )}
+            ) : null}
 
             {conversations.length === 0 ? (
                 <EmptyState title="No conversations yet" subtitle="Conversations started with you will show up here." />

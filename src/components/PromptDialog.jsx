@@ -20,7 +20,7 @@ export default function PromptDialog({ open, onClose, onSubmit, title, label, re
     };
 
     return (
-        <Modal open={open} onClose={onClose} title={title} maxWidth="max-w-md">
+        <Modal open={open} onClose={onClose} title={title} maxWidth="max-w-md" tone={tone}>
             <form onSubmit={submit}>
                 <label className="block">
                     <span className="mb-2 block text-sm font-semibold text-[#46564a]">{label}</span>

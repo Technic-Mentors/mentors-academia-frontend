@@ -5,14 +5,14 @@ import { listCoursesForAdmin } from "../../api/courses.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, EmptyState } from "../../components/Feedback.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import Button from "../../components/Button.jsx";
 import Modal from "../../components/Modal.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import FormField, { adminInputClass } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
-import StatCard from "../../components/StatCard.jsx";
+import AdminStatCard from "../../components/admin/AdminStatCard.jsx";
 import Icon from "../../components/Icon.jsx";
+import { useAdminPageHeader } from "../../layouts/AdminPageHeaderContext.jsx";
 
 export default function AdminPracticeQuizzes() {
     const toast = useToast();
@@ -38,6 +38,11 @@ export default function AdminPracticeQuizzes() {
     };
 
     useEffect(load, [kind]);
+    useAdminPageHeader({
+        title: "Assessments & Practice Tests",
+        description: "Author standalone quizzes students can take outside any one lesson.",
+        breadcrumb: [{ label: "Dashboard", to: "/admin" }, { label: "Assessments & Practice Tests" }]
+    });
 
     const confirmDelete = async () => {
         setDeleting(true);
@@ -54,16 +59,10 @@ export default function AdminPracticeQuizzes() {
 
     return (
         <div>
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Assessments & Practice Tests" }]} />
-            <div className="mb-4">
-                <h2 className="text-lg font-bold text-[#1f2b47]">Assessments & Practice Tests</h2>
-                <p className="mt-0.5 text-xs text-[#6b7589]">Author standalone quizzes students can take outside any one lesson.</p>
-            </div>
-
             {counts && (
                 <div className="mb-4 grid grid-cols-2 gap-3 sm:max-w-xs">
-                    <StatCard label="Skill assessments" value={counts.skillAssessments} icon={<Icon name="quiz" />} color="blue" />
-                    <StatCard label="Practice tests" value={counts.practiceTests} icon={<Icon name="quiz" />} color="purple" />
+                    <AdminStatCard label="Skill assessments" value={counts.skillAssessments} icon={<Icon name="quiz" />} color="blue" />
+                    <AdminStatCard label="Practice tests" value={counts.practiceTests} icon={<Icon name="quiz" />} color="purple" />
                 </div>
             )}
 
@@ -186,7 +185,7 @@ function CreateModal({ open, defaultKind, onClose, onSaved }) {
     };
 
     return (
-        <Modal open={open} onClose={onClose} title="Create assessment / practice test" maxWidth="max-w-2xl">
+        <Modal open={open} onClose={onClose} title="Create assessment / practice test" maxWidth="max-w-2xl" tone="admin">
             <form onSubmit={submit}>
                 {error && <p className="mb-3 text-sm font-medium text-rose-600">{error}</p>}
                 <div className="grid gap-3 sm:grid-cols-2">

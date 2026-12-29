@@ -3,6 +3,11 @@ export default {
     content: ["./index.html", "./src/**/*.{js,jsx}"],
     theme: {
         extend: {
+            screens: {
+                // Admin portal's middle responsive tier (icon-only sidebar) -
+                // doesn't replace any default breakpoint, just adds one.
+                amd: "1000px"
+            },
             colors: {
                 primary: {
                     DEFAULT: "#244438",

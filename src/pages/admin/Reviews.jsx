@@ -5,19 +5,24 @@ import * as reviewsApi from "../../api/reviews.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
-import Pagination from "../../components/Pagination.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
+import AdminPagination from "../../components/admin/AdminPagination.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import PromptDialog from "../../components/PromptDialog.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import Pill from "../../components/Pill.jsx";
-import StatCard from "../../components/StatCard.jsx";
+import AdminChip from "../../components/admin/AdminChip.jsx";
+import AdminStatCard from "../../components/admin/AdminStatCard.jsx";
 import Icon from "../../components/Icon.jsx";
+import { useAdminPageHeader } from "../../layouts/AdminPageHeaderContext.jsx";
 
 const STATUS_TONE = { pending: "warning", approved: "success", rejected: "danger" };
 
 export default function AdminReviews() {
+    useAdminPageHeader({
+        title: "Reviews",
+        description: "Moderate course reviews students have posted. Only approved reviews show on the course page.",
+        breadcrumb: [{ label: "Dashboard", to: "/admin" }, { label: "Reviews" }]
+    });
     const toast = useToast();
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(reviewsApi.listAllReviews, {});
     const stats = useListStats(reviewsApi.listAllReviews, ["pending", "approved", "rejected"], { dateFrom: params.dateFrom, dateTo: params.dateTo });
@@ -66,18 +71,12 @@ export default function AdminReviews() {
 
     return (
         <div>
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Reviews" }]} />
-            <div className="mb-4">
-                <h2 className="text-lg font-bold text-[#1f2b47]">Reviews</h2>
-                <p className="mt-0.5 text-xs text-[#6b7589]">Moderate course reviews students have posted. Only approved reviews show on the course page.</p>
-            </div>
-
             {stats && (
-                <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <StatCard label="Total reviews" value={stats.total} icon={<Icon name="star" />} color="blue" />
-                    <StatCard label="Pending" value={stats.pending} icon={<Icon name="clock" />} color="orange" />
-                    <StatCard label="Approved" value={stats.approved} icon={<Icon name="checkCircle" />} color="green" />
-                    <StatCard label="Rejected" value={stats.rejected} icon={<Icon name="trash" />} color="purple" />
+                <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <AdminStatCard label="Total reviews" value={stats.total} icon={<Icon name="star" />} color="blue" />
+                    <AdminStatCard label="Pending" value={stats.pending} icon={<Icon name="clock" />} color="orange" />
+                    <AdminStatCard label="Approved" value={stats.approved} icon={<Icon name="checkCircle" />} color="green" />
+                    <AdminStatCard label="Rejected" value={stats.rejected} icon={<Icon name="trash" />} color="purple" />
                 </div>
             )}
 
@@ -112,48 +111,100 @@ export default function AdminReviews() {
             {data.length === 0 ? (
                 <EmptyState title="No reviews yet" />
             ) : (
-                <div className="overflow-hidden rounded-xl border border-[#e9ebf1] bg-white">
-                    {data.map((review) => (
-                        <div key={review.id} className="border-b border-[#f0f1f5] p-4 last:border-0">
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="min-w-0">
-                                    <p className="truncate text-sm font-semibold text-[#2c3752]">
-                                        {review.student_name} <span className="ml-1 font-normal text-[#8a94a6]">· {review.student_email}</span>
-                                    </p>
-                                    <p className="text-xs text-[#8a94a6]">
-                                        {review.course_title} · <span className="text-[#c9951f]">★ {review.rating}</span>
-                                    </p>
-                                    {review.comment && <p className="mt-1.5 text-sm text-[#44546b]">{review.comment}</p>}
-                                    <p className="mt-1 text-xs text-[#8a94a6]">
+                <div className="overflow-hidden rounded-lg border border-[#e3e6ee] bg-white">
+                    {/* Table on sm+ screens */}
+                    <table className="hidden w-full text-left sm:table">
+                        <thead>
+                            <tr>
+                                <th>Student</th>
+                                <th>Course</th>
+                                <th>Rating</th>
+                                <th>Comment</th>
+                                <th>Date</th>
+                                <th>Status</th>
+                                <th className="text-right">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {data.map((review) => (
+                                <tr key={review.id}>
+                                    <td>
+                                        <p className="truncate font-semibold text-[#1f2a47]">{review.student_name}</p>
+                                        <p className="truncate text-[11px] text-[#5b6478]">{review.student_email}</p>
+                                    </td>
+                                    <td className="max-w-[180px] truncate text-[#1f2a47]">{review.course_title}</td>
+                                    <td className="text-[#8a4b00]">★ {review.rating}</td>
+                                    <td className="max-w-[240px] truncate text-[#5b6478]" title={review.comment || ""}>
+                                        {review.comment || "—"}
+                                    </td>
+                                    <td className="whitespace-nowrap text-[#5b6478]">
                                         {new Date(review.created_at).toLocaleDateString()}
                                         {review.updated_at && review.updated_at !== review.created_at ? " · edited" : ""}
-                                    </p>
-                                    {review.status === "rejected" && review.rejection_reason && (
-                                        <p className="mt-1.5 text-xs text-rose-600">Rejection reason: {review.rejection_reason}</p>
-                                    )}
-                                </div>
-                                <div className="flex shrink-0 items-center gap-2">
-                                    <Pill tone={STATUS_TONE[review.status] || "neutral"}>{review.status || "approved"}</Pill>
-                                    <ActionMenu tone="admin">
-                                        {review.status !== "approved" && <ActionMenuItem onClick={() => approve(review.id)}>Approve</ActionMenuItem>}
-                                        {review.status !== "rejected" && (
-                                            <ActionMenuItem danger onClick={() => setRejectTarget(review)}>
-                                                Reject
+                                    </td>
+                                    <td>
+                                        <AdminChip tone={STATUS_TONE[review.status] || "neutral"}>{review.status || "approved"}</AdminChip>
+                                    </td>
+                                    <td className="text-right">
+                                        <ActionMenu tone="admin">
+                                            {review.status !== "approved" && <ActionMenuItem onClick={() => approve(review.id)}>Approve</ActionMenuItem>}
+                                            {review.status !== "rejected" && (
+                                                <ActionMenuItem danger onClick={() => setRejectTarget(review)}>
+                                                    Reject
+                                                </ActionMenuItem>
+                                            )}
+                                            <ActionMenuItem danger onClick={() => setDeleteTarget(review)}>
+                                                Delete
                                             </ActionMenuItem>
+                                        </ActionMenu>
+                                    </td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+
+                    {/* Stacked cards on mobile */}
+                    <div className="divide-y divide-[#f0f1f5] sm:hidden">
+                        {data.map((review) => (
+                            <div key={review.id} className="p-3">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="truncate text-[12.5px] font-semibold text-[#1f2a47]">
+                                            {review.student_name} <span className="ml-1 font-normal text-[#5b6478]">· {review.student_email}</span>
+                                        </p>
+                                        <p className="text-[11px] text-[#5b6478]">
+                                            {review.course_title} · <span className="text-[#8a4b00]">★ {review.rating}</span>
+                                        </p>
+                                        {review.comment && <p className="mt-1 text-[12.5px] text-[#1f2a47]">{review.comment}</p>}
+                                        <p className="mt-1 text-[11px] text-[#5b6478]">
+                                            {new Date(review.created_at).toLocaleDateString()}
+                                            {review.updated_at && review.updated_at !== review.created_at ? " · edited" : ""}
+                                        </p>
+                                        {review.status === "rejected" && review.rejection_reason && (
+                                            <p className="mt-1 text-[11px] text-rose-600">Rejection reason: {review.rejection_reason}</p>
                                         )}
-                                        <ActionMenuItem danger onClick={() => setDeleteTarget(review)}>
-                                            Delete
-                                        </ActionMenuItem>
-                                    </ActionMenu>
+                                    </div>
+                                    <div className="flex shrink-0 items-center gap-2">
+                                        <AdminChip tone={STATUS_TONE[review.status] || "neutral"}>{review.status || "approved"}</AdminChip>
+                                        <ActionMenu tone="admin">
+                                            {review.status !== "approved" && <ActionMenuItem onClick={() => approve(review.id)}>Approve</ActionMenuItem>}
+                                            {review.status !== "rejected" && (
+                                                <ActionMenuItem danger onClick={() => setRejectTarget(review)}>
+                                                    Reject
+                                                </ActionMenuItem>
+                                            )}
+                                            <ActionMenuItem danger onClick={() => setDeleteTarget(review)}>
+                                                Delete
+                                            </ActionMenuItem>
+                                        </ActionMenu>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
-                    ))}
+                        ))}
+                    </div>
+
+                    <AdminPagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
                 </div>
             )}
-            <div className="mt-3">
-                <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
-            </div>
 
             <ConfirmDialog
                 tone="admin"

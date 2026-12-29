@@ -3,7 +3,7 @@ import Button from "./Button.jsx";
 
 export default function ConfirmDialog({ open, onClose, onConfirm, title, description, confirmLabel = "Confirm", busy, tone = "default" }) {
     return (
-        <Modal open={open} onClose={onClose} title={title} maxWidth="max-w-sm">
+        <Modal open={open} onClose={onClose} title={title} maxWidth="max-w-sm" tone={tone}>
             {description && <p className="text-sm text-[#657368]">{description}</p>}
             <div className="mt-6 flex justify-end gap-2">
                 <Button tone={tone} variant="secondary" onClick={onClose} disabled={busy}>

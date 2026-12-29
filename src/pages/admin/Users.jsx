@@ -6,14 +6,14 @@ import { apiErrorMessage } from "../../api/client.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
-import Pagination from "../../components/Pagination.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
-import Pill from "../../components/Pill.jsx";
+import AdminPagination from "../../components/admin/AdminPagination.jsx";
+import AdminChip from "../../components/admin/AdminChip.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import { adminInputClass } from "../../components/FormField.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import StatCard from "../../components/StatCard.jsx";
+import AdminStatCard from "../../components/admin/AdminStatCard.jsx";
 import Icon from "../../components/Icon.jsx";
+import { useAdminPageHeader } from "../../layouts/AdminPageHeaderContext.jsx";
 
 const ROLE_TONE = { student: "neutral", instructor: "success", admin: "warning", super_admin: "danger" };
 
@@ -24,6 +24,11 @@ export default function AdminUsers() {
     const [search, setSearch] = useState("");
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(usersApi.listUsers, {});
     const roleStats = useListStats(usersApi.listUsers, ["student", "instructor", "admin", "super_admin"], { dateFrom: params.dateFrom, dateTo: params.dateTo }, "role");
+    useAdminPageHeader({
+        title: "Users",
+        description: "Everyone registered on Mentors Academia - students, instructors, and admins.",
+        breadcrumb: [{ label: "Dashboard", to: "/admin" }, { label: "Users" }]
+    });
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
 
@@ -60,18 +65,12 @@ export default function AdminUsers() {
 
     return (
         <div>
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Users" }]} />
-            <div className="mb-4">
-                <h2 className="text-lg font-bold text-[#1f2b47]">Users</h2>
-                <p className="mt-0.5 text-xs text-[#6b7589]">Everyone registered on Mentors Academia - students, instructors, and admins.</p>
-            </div>
-
             {roleStats && (
                 <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <StatCard label="Total users" value={roleStats.total} icon={<Icon name="users" />} color="blue" />
-                    <StatCard label="Students" value={roleStats.student} icon={<Icon name="graduationCap" />} color="teal" />
-                    <StatCard label="Instructors" value={roleStats.instructor} icon={<Icon name="book" />} color="purple" />
-                    <StatCard label="Admins" value={roleStats.admin + roleStats.super_admin} icon={<Icon name="lock" />} color="orange" />
+                    <AdminStatCard label="Total users" value={roleStats.total} icon={<Icon name="users" />} color="blue" />
+                    <AdminStatCard label="Students" value={roleStats.student} icon={<Icon name="graduationCap" />} color="teal" />
+                    <AdminStatCard label="Instructors" value={roleStats.instructor} icon={<Icon name="book" />} color="purple" />
+                    <AdminStatCard label="Admins" value={roleStats.admin + roleStats.super_admin} icon={<Icon name="lock" />} color="orange" />
                 </div>
             )}
 
@@ -132,7 +131,7 @@ export default function AdminUsers() {
                                         </div>
                                     </td>
                                     <td className="px-5 py-4">
-                                        <Pill tone={ROLE_TONE[u.role] || "neutral"}>{u.role?.replaceAll("_", " ")}</Pill>
+                                        <AdminChip tone={ROLE_TONE[u.role] || "neutral"}>{u.role?.replaceAll("_", " ")}</AdminChip>
                                     </td>
                                     <td className="px-5 py-4 text-[#6b7589]">{u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "—"}</td>
                                     {isSuperAdmin && (
@@ -163,9 +162,9 @@ export default function AdminUsers() {
                             ))}
                         </tbody>
                     </table>
+                    <AdminPagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
                 </div>
             )}
-            <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
 
             <ConfirmDialog
                 tone="admin"

@@ -8,7 +8,8 @@ import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
 import Button from "../../components/Button.jsx";
 import Modal from "../../components/Modal.jsx";
-import Pagination from "../../components/Pagination.jsx";
+import InstructorPagination from "../../components/instructor/InstructorPagination.jsx";
+import { useInstructorPageHeader } from "../../layouts/InstructorPageHeaderContext.jsx";
 
 export default function Grading() {
     const { taskId } = useParams();
@@ -16,13 +17,13 @@ export default function Grading() {
     const { data, pagination, isLoading, error, setPage, setLimit, refetch } = usePaginatedList(fetcher, {}, [taskId]);
     const [reviewSubmissionId, setReviewSubmissionId] = useState(null);
     const [rubricTarget, setRubricTarget] = useState(null);
+    useInstructorPageHeader({ title: "Task submissions", description: "Grade submissions and review peer feedback." });
 
     if (isLoading) return <LoadingSpinner />;
     if (error) return <ErrorState message={error} onRetry={refetch} />;
 
     return (
         <div className="max-w-3xl">
-            <h2 className="mb-4 text-lg font-semibold text-[#26392e]">Task Submissions</h2>
             {data.length === 0 ? (
                 <EmptyState title="No submissions yet" />
             ) : (
@@ -66,11 +67,10 @@ export default function Grading() {
                             />
                         ))}
                     </div>
+
+                    <InstructorPagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
                 </div>
             )}
-            <div className="mt-3">
-                <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
-            </div>
 
             <PeerReviewsModal
                 open={Boolean(reviewSubmissionId)}
@@ -133,7 +133,7 @@ function SubmissionRow({ submission, taskId, onGraded, onViewReviews, onOpenRubr
                 onChange={(e) => setMarks(e.target.value)}
                 aria-label={`Marks for ${submission.student_name}`}
             />
-            <Button onClick={grade} disabled={saving || marks === ""} className="px-3 py-1.5 text-xs">
+            <Button tone="instructor" onClick={grade} disabled={saving || marks === ""} className="px-3 py-1.5 text-xs">
                 {saving ? "Saving..." : "Save"}
             </Button>
             <button onClick={onOpenRubric} className="shrink-0 text-xs font-semibold text-[#52765b] hover:underline">
@@ -191,7 +191,7 @@ function PeerReviewsModal({ open, onClose, submissionId }) {
     }, [open, submissionId]);
 
     return (
-        <Modal open={open} onClose={onClose} title="Peer Reviews" maxWidth="max-w-lg">
+        <Modal open={open} onClose={onClose} title="Peer Reviews" maxWidth="max-w-lg" tone="instructor">
             {!reviews ? (
                 <p className="text-sm text-[#8a948b]">Loading...</p>
             ) : reviews.length === 0 ? (
@@ -216,7 +216,7 @@ function PeerReviewsModal({ open, onClose, submissionId }) {
                 </ul>
             )}
             <div className="mt-5 flex justify-end">
-                <Button type="button" variant="secondary" onClick={onClose}>
+                <Button tone="instructor" type="button" variant="secondary" onClick={onClose}>
                     Close
                 </Button>
             </div>
@@ -253,7 +253,7 @@ function RubricGradeModal({ taskId, submission, onClose, onGraded }) {
     };
 
     return (
-        <Modal open={open} onClose={onClose} title={submission ? `Rubric grading - ${submission.student_name}` : "Rubric grading"} maxWidth="max-w-md">
+        <Modal open={open} onClose={onClose} title={submission ? `Rubric grading - ${submission.student_name}` : "Rubric grading"} maxWidth="max-w-md" tone="instructor">
             {!criteria ? (
                 <p className="text-sm text-[#8a948b]">Loading...</p>
             ) : criteria.length === 0 ? (
@@ -279,7 +279,7 @@ function RubricGradeModal({ taskId, submission, onClose, onGraded }) {
                     </div>
                     <div className="mt-4 flex items-center justify-between border-t border-[#f0f2ef] pt-3">
                         <span className="text-sm font-semibold text-[#344638]">Total: {total}</span>
-                        <Button onClick={save} disabled={saving}>
+                        <Button tone="instructor" onClick={save} disabled={saving}>
                             {saving ? "Saving..." : "Save grade"}
                         </Button>
                     </div>

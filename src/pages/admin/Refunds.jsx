@@ -5,20 +5,21 @@ import * as refundsApi from "../../api/refunds.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
-import Pagination from "../../components/Pagination.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
+import AdminPagination from "../../components/admin/AdminPagination.jsx";
 import PromptDialog from "../../components/PromptDialog.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import Pill from "../../components/Pill.jsx";
+import AdminChip from "../../components/admin/AdminChip.jsx";
 import Modal from "../../components/Modal.jsx";
 import Button from "../../components/Button.jsx";
-import StatCard from "../../components/StatCard.jsx";
+import AdminStatCard from "../../components/admin/AdminStatCard.jsx";
 import Icon from "../../components/Icon.jsx";
+import { useAdminPageHeader } from "../../layouts/AdminPageHeaderContext.jsx";
 
 const STATUS_TONE = { pending: "warning", approved: "success", rejected: "danger" };
 
 export default function Refunds() {
+    useAdminPageHeader({ title: "Refunds", description: "Refund requests students have submitted for approved, paid enrollments.", breadcrumb: [{ label: "Dashboard", to: "/admin" }, { label: "Refunds" }] });
     const toast = useToast();
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(refundsApi.listRefundRequests, {});
     const stats = useListStats(refundsApi.listRefundRequests, ["pending", "approved", "rejected"], { dateFrom: params.dateFrom, dateTo: params.dateTo });
@@ -59,18 +60,12 @@ export default function Refunds() {
 
     return (
         <div>
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Refunds" }]} />
-            <div className="mb-4">
-                <h2 className="text-lg font-bold text-[#1f2b47]">Refunds</h2>
-                <p className="mt-0.5 text-xs text-[#6b7589]">Refund requests students have submitted for approved, paid enrollments.</p>
-            </div>
-
             {stats && (
                 <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <StatCard label="Total requests" value={stats.total} icon={<Icon name="cash" />} color="blue" />
-                    <StatCard label="Pending" value={stats.pending} icon={<Icon name="clock" />} color="orange" />
-                    <StatCard label="Approved" value={stats.approved} icon={<Icon name="checkCircle" />} color="green" />
-                    <StatCard label="Rejected" value={stats.rejected} icon={<Icon name="trash" />} color="purple" />
+                    <AdminStatCard label="Total requests" value={stats.total} icon={<Icon name="cash" />} color="blue" />
+                    <AdminStatCard label="Pending" value={stats.pending} icon={<Icon name="clock" />} color="orange" />
+                    <AdminStatCard label="Approved" value={stats.approved} icon={<Icon name="checkCircle" />} color="green" />
+                    <AdminStatCard label="Rejected" value={stats.rejected} icon={<Icon name="trash" />} color="purple" />
                 </div>
             )}
 
@@ -125,7 +120,7 @@ export default function Refunds() {
                                         {row.created_at ? new Date(row.created_at).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—"}
                                     </td>
                                     <td className="px-5 py-4">
-                                        <Pill tone={STATUS_TONE[row.status] || "neutral"}>{row.status}</Pill>
+                                        <AdminChip tone={STATUS_TONE[row.status] || "neutral"}>{row.status}</AdminChip>
                                     </td>
                                     <td className="px-5 py-4 text-right" onClick={(e) => e.stopPropagation()}>
                                         {row.status === "pending" ? (
@@ -145,9 +140,9 @@ export default function Refunds() {
                             ))}
                         </tbody>
                     </table>
+                    <AdminPagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
                 </div>
             )}
-            <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
 
             <RefundDetailModal
                 refund={viewTarget}
@@ -172,7 +167,7 @@ export default function Refunds() {
 
 function RefundDetailModal({ refund, onClose, onApprove, onReject }) {
     return (
-        <Modal open={Boolean(refund)} onClose={onClose} title="Refund request" maxWidth="max-w-lg">
+        <Modal open={Boolean(refund)} onClose={onClose} title="Refund request" maxWidth="max-w-lg" tone="admin">
             {refund && (
                 <div>
                     <div className="flex items-center gap-3">
@@ -180,9 +175,9 @@ function RefundDetailModal({ refund, onClose, onApprove, onReject }) {
                             <p className="truncate font-semibold text-[#2c3752]">{refund.student_name}</p>
                             <p className="truncate text-xs text-[#8a94a6]">{refund.student_email}</p>
                         </div>
-                        <Pill tone={STATUS_TONE[refund.status] || "neutral"} className="ml-auto shrink-0">
+                        <AdminChip tone={STATUS_TONE[refund.status] || "neutral"} className="ml-auto shrink-0">
                             {refund.status}
-                        </Pill>
+                        </AdminChip>
                     </div>
 
                     <dl className="mt-5 space-y-3 text-sm">

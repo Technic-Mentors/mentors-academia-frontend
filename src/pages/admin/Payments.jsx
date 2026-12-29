@@ -6,19 +6,20 @@ import * as paymentsApi from "../../api/payments.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
-import Pagination from "../../components/Pagination.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
+import AdminPagination from "../../components/admin/AdminPagination.jsx";
 import PromptDialog from "../../components/PromptDialog.jsx";
 import Modal from "../../components/Modal.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import Pill from "../../components/Pill.jsx";
-import StatCard from "../../components/StatCard.jsx";
+import AdminChip from "../../components/admin/AdminChip.jsx";
+import AdminStatCard from "../../components/admin/AdminStatCard.jsx";
 import Icon from "../../components/Icon.jsx";
+import { useAdminPageHeader } from "../../layouts/AdminPageHeaderContext.jsx";
 
 const STATUS_TONE = { pending: "warning", approved: "success", rejected: "danger", refunded: "neutral" };
 
 export default function Payments() {
+    useAdminPageHeader({ title: "Payments", description: "Every payment proof students have uploaded for paid courses.", breadcrumb: [{ label: "Dashboard", to: "/admin" }, { label: "Payments" }] });
     const toast = useToast();
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(paymentsApi.listPayments, {});
     const stats = useListStats(paymentsApi.listPayments, ["pending", "approved", "rejected"], { dateFrom: params.dateFrom, dateTo: params.dateTo });
@@ -57,18 +58,12 @@ export default function Payments() {
 
     return (
         <div>
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Payments" }]} />
-            <div className="mb-4">
-                <h2 className="text-lg font-bold text-[#1f2b47]">Payments</h2>
-                <p className="mt-0.5 text-xs text-[#6b7589]">Every payment proof students have uploaded for paid courses.</p>
-            </div>
-
             {stats && (
                 <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <StatCard label="Total payments" value={stats.total} icon={<Icon name="cash" />} color="blue" />
-                    <StatCard label="Pending" value={stats.pending} icon={<Icon name="clock" />} color="orange" />
-                    <StatCard label="Approved" value={stats.approved} icon={<Icon name="checkCircle" />} color="green" />
-                    <StatCard label="Rejected" value={stats.rejected} icon={<Icon name="trash" />} color="purple" />
+                    <AdminStatCard label="Total payments" value={stats.total} icon={<Icon name="cash" />} color="blue" />
+                    <AdminStatCard label="Pending" value={stats.pending} icon={<Icon name="clock" />} color="orange" />
+                    <AdminStatCard label="Approved" value={stats.approved} icon={<Icon name="checkCircle" />} color="green" />
+                    <AdminStatCard label="Rejected" value={stats.rejected} icon={<Icon name="trash" />} color="purple" />
                 </div>
             )}
 
@@ -132,7 +127,7 @@ export default function Payments() {
                                         {row.created_at ? new Date(row.created_at).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" }) : "—"}
                                     </td>
                                     <td className="px-5 py-4">
-                                        <Pill tone={STATUS_TONE[row.payment_status] || "neutral"}>{row.payment_status}</Pill>
+                                        <AdminChip tone={STATUS_TONE[row.payment_status] || "neutral"}>{row.payment_status}</AdminChip>
                                     </td>
                                     <td className="px-5 py-4 text-right">
                                         {row.payment_status === "pending" ? (
@@ -152,9 +147,9 @@ export default function Payments() {
                             ))}
                         </tbody>
                     </table>
+                    <AdminPagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
                 </div>
             )}
-            <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
 
             <PromptDialog
                 tone="admin"
@@ -167,7 +162,7 @@ export default function Payments() {
                 label="Reason for rejecting this payment"
             />
 
-            <Modal open={Boolean(proofPreview)} onClose={() => setProofPreview(null)} title="View Proof" maxWidth="max-w-2xl">
+            <Modal open={Boolean(proofPreview)} onClose={() => setProofPreview(null)} title="View Proof" maxWidth="max-w-2xl" tone="admin">
                 {proofPreview && (
                     <>
                         <img src={proofPreview.payment_proof_url} alt="Payment proof" className="w-full rounded-xl border border-[#e9ebf1] object-contain" />

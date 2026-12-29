@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import * as paymentsApi from "../../api/payments.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
-import StatCard from "../../components/StatCard.jsx";
+import InstructorStatCard from "../../components/instructor/InstructorStatCard.jsx";
 import Icon from "../../components/Icon.jsx";
+import { useInstructorPageHeader } from "../../layouts/InstructorPageHeaderContext.jsx";
 
 export default function Earnings() {
+    useInstructorPageHeader({ title: "Earnings", description: "You keep 100% of what students pay for your paid courses." });
     const [data, setData] = useState(null);
     const [error, setError] = useState("");
 
@@ -21,15 +23,9 @@ export default function Earnings() {
 
     return (
         <div>
-            <div className="mb-5">
-                <p className="text-xs font-bold uppercase tracking-[.18em] text-[#71927b]">Your revenue</p>
-                <h2 className="mt-2 text-2xl font-semibold tracking-tight text-[#26392e]">Earnings</h2>
-                <p className="mt-1 text-sm text-[#7b877d]">You keep 100% of what students pay for your paid courses.</p>
-            </div>
-
-            <div className="mb-6 grid grid-cols-2 gap-3 sm:max-w-md">
-                <StatCard label="Total revenue" value={`Rs. ${data.totals.revenue.toLocaleString()}`} icon={<Icon name="cash" />} color="green" />
-                <StatCard label="Paid students" value={data.totals.paidEnrollments} icon={<Icon name="graduationCap" />} color="blue" />
+            <div className="mb-5 grid grid-cols-2 gap-3 sm:max-w-md">
+                <InstructorStatCard label="Total revenue" value={`Rs. ${data.totals.revenue.toLocaleString()}`} icon={<Icon name="cash" />} color="green" />
+                <InstructorStatCard label="Paid students" value={data.totals.paidEnrollments} icon={<Icon name="graduationCap" />} color="blue" />
             </div>
 
             {data.courses.length === 0 ? (

@@ -6,16 +6,16 @@ import * as coursesApi from "../../api/courses.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedback.jsx";
-import Pagination from "../../components/Pagination.jsx";
+import AdminPagination from "../../components/admin/AdminPagination.jsx";
 import Modal from "../../components/Modal.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
-import Pill from "../../components/Pill.jsx";
+import AdminChip from "../../components/admin/AdminChip.jsx";
 import PromptDialog from "../../components/PromptDialog.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import CourseForm from "../../components/CourseForm.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import StatCard from "../../components/StatCard.jsx";
+import AdminStatCard from "../../components/admin/AdminStatCard.jsx";
 import Icon from "../../components/Icon.jsx";
+import { useAdminPageHeader } from "../../layouts/AdminPageHeaderContext.jsx";
 
 const STATUS_TONE = {
     draft: "neutral",
@@ -44,6 +44,7 @@ export default function CourseReview() {
     const fetcher = (params) => coursesApi.listCoursesForAdmin(params);
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(fetcher, {});
     const stats = useListStats(coursesApi.listCoursesForAdmin, ["pending_review", "published", "rejected"], { dateFrom: params.dateFrom, dateTo: params.dateTo });
+    useAdminPageHeader({ title: "All courses", description: "Browse published courses and manage submissions waiting for review.", breadcrumb: [{ label: "Dashboard", to: "/admin" }, { label: "Course review" }] });
 
     const publish = async (id) => {
         try {
@@ -94,18 +95,12 @@ export default function CourseReview() {
 
     return (
         <div>
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Course review" }]} />
-            <div className="mb-3">
-                <h2 className="text-lg font-bold text-[#1f2b47]">All courses</h2>
-                <p className="mt-0.5 text-xs text-[#6b7589]">Browse published courses and manage submissions waiting for review.</p>
-            </div>
-
             {stats && (
                 <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                    <StatCard label="Total courses" value={stats.total} icon={<Icon name="book" />} color="blue" />
-                    <StatCard label="Pending review" value={stats.pending_review} icon={<Icon name="clock" />} color="orange" />
-                    <StatCard label="Published" value={stats.published} icon={<Icon name="checkCircle" />} color="green" />
-                    <StatCard label="Needs changes" value={stats.rejected} icon={<Icon name="trash" />} color="purple" />
+                    <AdminStatCard label="Total courses" value={stats.total} icon={<Icon name="book" />} color="blue" />
+                    <AdminStatCard label="Pending review" value={stats.pending_review} icon={<Icon name="clock" />} color="orange" />
+                    <AdminStatCard label="Published" value={stats.published} icon={<Icon name="checkCircle" />} color="green" />
+                    <AdminStatCard label="Needs changes" value={stats.rejected} icon={<Icon name="trash" />} color="purple" />
                 </div>
             )}
 
@@ -162,7 +157,7 @@ export default function CourseReview() {
                                     <td className="px-5 py-4 text-[#6b7589]">{course.category_name}</td>
                                     <td className="px-5 py-4 text-[#6b7589]">{course.instructor_name}</td>
                                     <td className="px-5 py-4">
-                                        <Pill tone={STATUS_TONE[course.status]}>{course.status?.replaceAll("_", " ")}</Pill>
+                                        <AdminChip tone={STATUS_TONE[course.status]}>{course.status?.replaceAll("_", " ")}</AdminChip>
                                     </td>
                                     <td className="px-5 py-4">
                                         <div className="flex flex-wrap items-center justify-end gap-2">
@@ -190,11 +185,11 @@ export default function CourseReview() {
                             ))}
                         </tbody>
                     </table>
+                    <AdminPagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
                 </div>
             )}
-            <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
 
-            <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title="Edit course">
+            <Modal open={Boolean(editing)} onClose={() => setEditing(null)} title="Edit course" tone="admin">
                 {editing && (
                     <CourseForm
                         tone="admin"
@@ -219,7 +214,7 @@ export default function CourseReview() {
                 label="Reason for sending this course back for changes"
             />
 
-            <Modal open={addingCourse} onClose={() => setAddingCourse(false)} title="Add course">
+            <Modal open={addingCourse} onClose={() => setAddingCourse(false)} title="Add course" tone="admin">
                 <CourseForm
                     tone="admin"
                     onCancel={() => setAddingCourse(false)}

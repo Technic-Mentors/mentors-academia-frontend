@@ -6,10 +6,10 @@ import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedbac
 import Button from "../../components/Button.jsx";
 import Modal from "../../components/Modal.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import FormField, { adminInputClass, AdminUploadBox } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
-import Pagination from "../../components/Pagination.jsx";
+import AdminPagination from "../../components/admin/AdminPagination.jsx";
+import { useAdminPageHeader } from "../../layouts/AdminPageHeaderContext.jsx";
 
 function downloadCategoriesCsv(categories) {
     const header = ["Name", "Description", "Courses"];
@@ -27,6 +27,7 @@ function downloadCategoriesCsv(categories) {
 }
 
 export default function AdminCategories() {
+    useAdminPageHeader({ title: "Categories", description: "Manage categories used across the course catalogue.", breadcrumb: [{ label: "Dashboard", to: "/admin" }, { label: "Categories" }] });
     const toast = useToast();
     const [categories, setCategories] = useState([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -83,13 +84,8 @@ export default function AdminCategories() {
 
     return (
         <div>
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Categories" }]} />
-            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                <div>
-                    <h2 className="text-lg font-bold text-[#1f2b47]">Categories</h2>
-                    <p className="mt-0.5 text-xs text-[#6b7589]">Manage categories used across the course catalogue.</p>
-                </div>
-                <Button tone="admin" onClick={() => setFormTarget({})} className="px-4 py-2 text-xs">
+            <div className="mb-3 flex flex-wrap items-start justify-end gap-3">
+                <Button tone="admin" onClick={() => setFormTarget({})}>
                     + Add Category
                 </Button>
             </div>
@@ -122,21 +118,12 @@ export default function AdminCategories() {
             </div>
 
             {categories.length > 0 && (
-                <div className="mb-4 flex flex-wrap gap-3">
+                <div className="mb-3 flex flex-wrap gap-1.5">
                     {categories.map((category) => (
-                        <div key={category.id} className="flex min-w-[150px] flex-1 items-center gap-3 rounded-xl border border-[#e9ebf1] bg-white px-4 py-3">
-                            <div className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-[#eef1f8] text-xs font-semibold text-[#4a5a85]">
-                                {category.image_url ? (
-                                    <img src={category.image_url} alt="" className="h-full w-full object-cover" />
-                                ) : (
-                                    category.name?.charAt(0).toUpperCase()
-                                )}
-                            </div>
-                            <div className="min-w-0">
-                                <p className="truncate text-sm font-semibold text-[#2c3752]">{category.name}</p>
-                                <p className="text-xs text-[#8a94a6]">{category.course_count ?? 0} Courses</p>
-                            </div>
-                        </div>
+                        <span key={category.id} className="inline-flex items-center gap-1.5 rounded-md border border-[#e3e6ee] bg-white px-2.5 py-1 text-[12.5px]">
+                            <span className="font-semibold text-[#1f2a47]">{category.name}</span>
+                            <span className="text-[#5b6478]">· {category.course_count ?? 0}</span>
+                        </span>
                     ))}
                 </div>
             )}
@@ -211,10 +198,10 @@ export default function AdminCategories() {
                             </div>
                         ))}
                     </div>
+
+                    <AdminPagination pagination={pagination} onPageChange={setPage} onLimitChange={(n) => { setLimit(n); setPage(1); }} />
                 </div>
             )}
-
-            {visible.length > 0 && <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={(n) => { setLimit(n); setPage(1); }} />}
 
             <CategoryFormModal target={formTarget} onClose={() => setFormTarget(null)} onSaved={load} />
 
@@ -281,7 +268,7 @@ function CategoryFormModal({ target, onClose, onSaved }) {
     };
 
     return (
-        <Modal open={open} onClose={onClose} title={isEdit ? "Edit category" : "Add category"} maxWidth="max-w-md">
+        <Modal open={open} onClose={onClose} title={isEdit ? "Edit category" : "Add category"} maxWidth="max-w-md" tone="admin">
             <form onSubmit={submit}>
                 {error && <p className="mb-4 text-sm font-medium text-rose-600">{error}</p>}
                 <FormField label="Category name">

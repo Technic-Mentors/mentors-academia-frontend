@@ -3,12 +3,12 @@ import usePaginatedList from "../../../hooks/usePaginatedList.js";
 import { apiErrorMessage } from "../../../api/client.js";
 import { useToast } from "../../../context/ToastContext.jsx";
 import { LoadingSpinner, ErrorState, EmptyState } from "../../../components/Feedback.jsx";
-import Pagination from "../../../components/Pagination.jsx";
-import Breadcrumbs from "../../../components/Breadcrumbs.jsx";
+import AdminPagination from "../../../components/admin/AdminPagination.jsx";
 import Button from "../../../components/Button.jsx";
 import DateRangeFilter from "../../../components/DateRangeFilter.jsx";
-import StatCard from "../../../components/StatCard.jsx";
+import AdminStatCard from "../../../components/admin/AdminStatCard.jsx";
 import Icon from "../../../components/Icon.jsx";
+import { useAdminPageHeader } from "../../../layouts/AdminPageHeaderContext.jsx";
 
 /**
  * One report = one page: a compact title, a stats-card row that recomputes
@@ -20,6 +20,7 @@ import Icon from "../../../components/Icon.jsx";
  * thin wrapper around this shared shell.
  */
 export default function ReportTablePage({ title, description, statCards, listFn, exportFn, dated }) {
+    useAdminPageHeader({ title, description, breadcrumb: [{ label: "Dashboard", to: "/admin" }, { label: "Reports" }, { label: title }] });
     const toast = useToast();
     const [columns, setColumns] = useState([]);
     const [stats, setStats] = useState(null);
@@ -47,16 +48,10 @@ export default function ReportTablePage({ title, description, statCards, listFn,
 
     return (
         <div>
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Reports" }, { label: title }]} />
-            <div className="mb-4">
-                <h2 className="text-lg font-bold text-[#1f2b47]">{title}</h2>
-                <p className="mt-0.5 text-xs text-[#6b7589]">{description}</p>
-            </div>
-
             {statCards && stats && (
-                <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {statCards.map((card) => (
-                        <StatCard
+                        <AdminStatCard
                             key={card.label}
                             label={card.label}
                             value={card.format ? card.format(stats[card.key]) : stats[card.key]}
@@ -67,13 +62,13 @@ export default function ReportTablePage({ title, description, statCards, listFn,
                 </div>
             )}
 
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 {dated ? (
                     <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
                 ) : (
                     <span />
                 )}
-                <Button tone="admin" variant="secondary" onClick={download} disabled={downloading} className="px-4 py-2 text-xs">
+                <Button tone="admin" variant="secondary" onClick={download} disabled={downloading}>
                     {downloading ? "Preparing..." : "Download CSV"}
                 </Button>
             </div>
@@ -85,22 +80,20 @@ export default function ReportTablePage({ title, description, statCards, listFn,
             ) : data.length === 0 ? (
                 <EmptyState title="No data for this report yet" subtitle="Try a different date range, or check back later." />
             ) : (
-                <div className="overflow-x-auto rounded-xl border border-[#e9ebf1] bg-white">
-                    <table className="w-full min-w-[640px] text-left text-sm">
+                <div className="overflow-x-auto rounded-lg border border-[#e3e6ee] bg-white">
+                    <table className="w-full min-w-[640px] text-left">
                         <thead>
-                            <tr className="border-b border-[#f0f1f5] bg-[#fafbfc] text-xs font-semibold uppercase tracking-wide text-[#8a94a6]">
+                            <tr>
                                 {columns.map((column) => (
-                                    <th key={column} className="px-4 py-2.5">
-                                        {column}
-                                    </th>
+                                    <th key={column}>{column}</th>
                                 ))}
                             </tr>
                         </thead>
                         <tbody>
                             {data.map((row, rowIndex) => (
-                                <tr key={rowIndex} className="border-b border-[#f0f1f5] last:border-0 hover:bg-[#fafbfc]">
+                                <tr key={rowIndex}>
                                     {row.map((cell, cellIndex) => (
-                                        <td key={cellIndex} className="px-4 py-2.5 text-[#44546b]">
+                                        <td key={cellIndex} className="text-[#1f2a47]">
                                             {cell ?? "—"}
                                         </td>
                                     ))}
@@ -108,9 +101,9 @@ export default function ReportTablePage({ title, description, statCards, listFn,
                             ))}
                         </tbody>
                     </table>
+                    <AdminPagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
                 </div>
             )}
-            <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={setLimit} />
         </div>
     );
 }

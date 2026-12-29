@@ -2,12 +2,17 @@ import { useEffect, useState } from "react";
 import * as certificatesApi from "../../api/certificates.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { LoadingSpinner, ErrorState } from "../../components/Feedback.jsx";
-import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import Button from "../../components/Button.jsx";
 import FormField, { adminInputClass } from "../../components/FormField.jsx";
 import CertificateViewerModal from "../../components/CertificateViewerModal.jsx";
+import { useAdminPageHeader } from "../../layouts/AdminPageHeaderContext.jsx";
 
 export default function CertificateSettings() {
+    useAdminPageHeader({
+        title: "Certificate template",
+        description: "Control who \"signs\" every certificate issued on the platform - the logo and layout stay fixed, but the signature is yours to customize.",
+        breadcrumb: [{ label: "Dashboard", to: "/admin" }, { label: "Certificates", to: "/admin/certificates" }, { label: "Template settings" }]
+    });
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [signerName, setSignerName] = useState("");
@@ -83,15 +88,6 @@ export default function CertificateSettings() {
 
     return (
         <div className="max-w-xl">
-            <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Certificates", to: "/admin/certificates" }, { label: "Template settings" }]} />
-            <div className="mb-5">
-                <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Certificate template</h2>
-                <p className="mt-1 text-sm text-[#6b7589]">
-                    Control who "signs" every certificate issued on the platform - the logo and layout stay fixed, but
-                    the signature is yours to customize.
-                </p>
-            </div>
-
             {error && (
                 <div className="mb-4">
                     <ErrorState message={error} onRetry={load} />

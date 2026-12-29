@@ -15,7 +15,12 @@ export const inputClass =
 // of the student/instructor green - used by admin-only modals (CourseForm's
 // admin tone, category/payment/send-back dialogs) via tone-aware components.
 export const adminInputClass =
-    "w-full rounded-xl border border-[#e4e7ec] bg-[#f8f9fb] px-4 py-3 text-sm text-[#2c3752] placeholder:text-[#9aa2b1] transition focus:border-[#F69133] focus:bg-white focus:outline-none focus:ring-4 focus:ring-[#fdf1e4]";
+    "w-full rounded-md border border-[#e3e6ee] bg-white px-3 py-2 text-[12.5px] text-[#1f2a47] placeholder:text-[#9aa2b1] transition focus:border-[#2740a8] focus:outline-none focus:ring-2 focus:ring-[#e7ebfb]";
+
+// Same shape as adminInputClass, but in the instructor portal's own green
+// accent instead of admin's navy - used by instructor-only modals.
+export const instructorInputClass =
+    "w-full rounded-md border border-[#e3e8e2] bg-white px-3 py-2 text-[12.5px] text-[#1f2e22] placeholder:text-[#9aa89b] transition focus:border-[#244438] focus:outline-none focus:ring-2 focus:ring-[#eaf2e8]";
 
 // A big dashed "Upload Image" dropzone for admin modals (Add Category, Add
 // Course thumbnail) - matches the admin portal's reference design instead of
