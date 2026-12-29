@@ -1,5 +1,6 @@
 import { useState } from "react";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
+import useListStats from "../../hooks/useListStats.js";
 import * as discussionsApi from "../../api/discussions.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
@@ -7,10 +8,13 @@ import { LoadingSpinner, ErrorState, EmptyState } from "../../components/Feedbac
 import Pagination from "../../components/Pagination.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
+import StatCard from "../../components/StatCard.jsx";
+import Icon from "../../components/Icon.jsx";
 
 export default function AdminDiscussions() {
     const toast = useToast();
     const { data, pagination, isLoading, error, setPage, setLimit, refetch } = usePaginatedList(discussionsApi.listAllQuestions, {});
+    const stats = useListStats(discussionsApi.listAllQuestions, [true, false], {}, "answered");
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
 
@@ -33,13 +37,18 @@ export default function AdminDiscussions() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Discussions" }]} />
-            <div className="fade-up relative mb-4 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
-                <div>
-                    <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Discussions</h2>
-                    <p className="mt-0.5 text-xs text-[#6b7589]">Moderate Q&amp;A posted across every course.</p>
-                </div>
-                <img src="/assets/admin/profile-notifications.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
+            <div className="mb-4">
+                <h2 className="text-lg font-bold text-[#1f2b47]">Discussions</h2>
+                <p className="mt-0.5 text-xs text-[#6b7589]">Moderate Q&amp;A posted across every course.</p>
             </div>
+
+            {stats && (
+                <div className="mb-4 grid grid-cols-3 gap-3 sm:max-w-lg">
+                    <StatCard label="Total questions" value={stats.total} icon={<Icon name="chatBubble" />} color="blue" />
+                    <StatCard label="Answered" value={stats["true"]} icon={<Icon name="checkCircle" />} color="green" />
+                    <StatCard label="Unanswered" value={stats["false"]} icon={<Icon name="clock" />} color="orange" />
+                </div>
+            )}
 
             {data.length === 0 ? (
                 <EmptyState title="No questions yet" />

@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
+import useListStats from "../../hooks/useListStats.js";
 import * as coursesApi from "../../api/courses.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
@@ -13,7 +14,8 @@ import PromptDialog from "../../components/PromptDialog.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import CourseForm from "../../components/CourseForm.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
+import StatCard from "../../components/StatCard.jsx";
+import Icon from "../../components/Icon.jsx";
 
 const STATUS_TONE = {
     draft: "neutral",
@@ -39,9 +41,9 @@ export default function CourseReview() {
     const [rejecting, setRejecting] = useState(false);
     const [search, setSearch] = useState("");
     const [addingCourse, setAddingCourse] = useState(false);
-    const [filtersOpen, setFiltersOpen] = useFilterToggle();
     const fetcher = (params) => coursesApi.listCoursesForAdmin(params);
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(fetcher, {});
+    const stats = useListStats(coursesApi.listCoursesForAdmin, ["pending_review", "published", "rejected"], { dateFrom: params.dateFrom, dateTo: params.dateTo });
 
     const publish = async (id) => {
         try {
@@ -93,55 +95,48 @@ export default function CourseReview() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Course review" }]} />
-            <div className="fade-up relative mb-3 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
-                <div>
-                    <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">All courses</h2>
-                    <p className="mt-1 text-sm text-[#6b7589]">Browse published courses and manage submissions waiting for review.</p>
-                </div>
-                <img src="/assets/admin/course-review.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
+            <div className="mb-3">
+                <h2 className="text-lg font-bold text-[#1f2b47]">All courses</h2>
+                <p className="mt-0.5 text-xs text-[#6b7589]">Browse published courses and manage submissions waiting for review.</p>
             </div>
 
-            <div className="mb-3 flex flex-wrap items-center justify-end gap-3">
-                <div className="flex items-center gap-2">
-                    <input
-                        className="w-40 rounded-full border border-[#e4e7ec] bg-white px-4 py-2 text-sm text-[#44546b] outline-none placeholder:text-[#a0aaa0] focus:border-[#F69133]"
-                        placeholder="Search by title..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        aria-label="Search courses"
-                    />
-                    <button
-                        onClick={() => setAddingCourse(true)}
-                        className="rounded-full bg-[#F69133] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#e07f22]"
-                    >
-                        + Add course
-                    </button>
-                    <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
+            {stats && (
+                <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <StatCard label="Total courses" value={stats.total} icon={<Icon name="book" />} color="blue" />
+                    <StatCard label="Pending review" value={stats.pending_review} icon={<Icon name="clock" />} color="orange" />
+                    <StatCard label="Published" value={stats.published} icon={<Icon name="checkCircle" />} color="green" />
+                    <StatCard label="Needs changes" value={stats.rejected} icon={<Icon name="trash" />} color="purple" />
                 </div>
-            </div>
+            )}
 
-            <div className="mb-4">
-                <SearchFilterBar
-                    open={filtersOpen}
-                    filters={
-                        <>
-                            <select
-                                aria-label="Filter courses by status"
-                                value={params.status || ""}
-                                onChange={(event) => setFilter("status", event.target.value || undefined)}
-                                className="rounded-full border border-[#e4e7ec] bg-white px-3 py-1.5 text-sm font-medium text-[#44546b] outline-none focus:border-[#F69133]"
-                            >
-                                <option value="">All statuses</option>
-                                <option value="draft">Draft</option>
-                                <option value="pending_review">Pending review</option>
-                                <option value="published">Published</option>
-                                <option value="rejected">Needs changes</option>
-                                <option value="archived">Archived</option>
-                            </select>
-                            <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
-                        </>
-                    }
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+                <input
+                    className="min-w-0 flex-1 rounded-full border border-[#e4e7ec] bg-white px-4 py-2 text-sm text-[#44546b] outline-none placeholder:text-[#a0aaa0] focus:border-[#F69133] sm:max-w-xs"
+                    placeholder="Search by title..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    aria-label="Search courses"
                 />
+                <select
+                    aria-label="Filter courses by status"
+                    value={params.status || ""}
+                    onChange={(event) => setFilter("status", event.target.value || undefined)}
+                    className="rounded-full border border-[#e4e7ec] bg-white px-3 py-2 text-sm font-medium text-[#44546b] outline-none focus:border-[#F69133]"
+                >
+                    <option value="">All statuses</option>
+                    <option value="draft">Draft</option>
+                    <option value="pending_review">Pending review</option>
+                    <option value="published">Published</option>
+                    <option value="rejected">Needs changes</option>
+                    <option value="archived">Archived</option>
+                </select>
+                <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
+                <button
+                    onClick={() => setAddingCourse(true)}
+                    className="rounded-full bg-[#F69133] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#e07f22]"
+                >
+                    + Add course
+                </button>
             </div>
 
             {isLoading ? (

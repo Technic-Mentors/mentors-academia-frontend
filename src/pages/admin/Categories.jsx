@@ -9,6 +9,22 @@ import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import FormField, { adminInputClass, AdminUploadBox } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
+import Pagination from "../../components/Pagination.jsx";
+
+function downloadCategoriesCsv(categories) {
+    const header = ["Name", "Description", "Courses"];
+    const rows = categories.map((c) => [c.name, c.description || "", c.course_count ?? 0]);
+    const csv = [header, ...rows].map((row) => row.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "categories.csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+}
 
 export default function AdminCategories() {
     const toast = useToast();
@@ -16,6 +32,8 @@ export default function AdminCategories() {
     const [isLoading, setIsLoading] = useState(true);
     const [error, setError] = useState("");
     const [search, setSearch] = useState("");
+    const [page, setPage] = useState(1);
+    const [limit, setLimit] = useState(10);
     const [formTarget, setFormTarget] = useState(null); // null = closed, {} = add, {id,...} = edit
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
@@ -51,21 +69,28 @@ export default function AdminCategories() {
     if (isLoading) return <LoadingSpinner />;
 
     const visible = categories.filter((c) => c.name.toLowerCase().includes(search.trim().toLowerCase()));
+    const totalPages = visible.length === 0 ? 0 : Math.ceil(visible.length / limit);
+    const currentPage = Math.min(page, totalPages) || 1;
+    const paged = visible.slice((currentPage - 1) * limit, currentPage * limit);
+    const pagination = {
+        currentPage,
+        limit,
+        totalRecords: visible.length,
+        totalPages,
+        hasNextPage: currentPage < totalPages,
+        hasPreviousPage: currentPage > 1
+    };
 
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Categories" }]} />
-            <div className="fade-up relative mb-5 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Categories</h2>
-                    <p className="mt-1 text-sm text-[#6b7589]">Create and maintain the topics used across the course catalogue.</p>
+                    <h2 className="text-lg font-bold text-[#1f2b47]">Categories</h2>
+                    <p className="mt-0.5 text-xs text-[#6b7589]">Manage categories used across the course catalogue.</p>
                 </div>
-                <img src="/assets/admin/categories.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
-            </div>
-
-            <div className="mb-5 flex justify-end">
-                <Button tone="admin" onClick={() => setFormTarget({})}>
-                    + Add category
+                <Button tone="admin" onClick={() => setFormTarget({})} className="px-4 py-2 text-xs">
+                    + Add Category
                 </Button>
             </div>
 
@@ -75,15 +100,46 @@ export default function AdminCategories() {
                 </div>
             )}
 
-            <div className="mb-4">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <input
                     className={`${adminInputClass} max-w-xs`}
                     placeholder="Search categories..."
                     value={search}
-                    onChange={(e) => setSearch(e.target.value)}
+                    onChange={(e) => {
+                        setSearch(e.target.value);
+                        setPage(1);
+                    }}
                     aria-label="Search categories"
                 />
+                <Button
+                    tone="admin"
+                    variant="secondary"
+                    onClick={() => downloadCategoriesCsv(visible)}
+                    className="px-4 py-2 text-xs"
+                >
+                    ⬇ Export
+                </Button>
             </div>
+
+            {categories.length > 0 && (
+                <div className="mb-4 flex flex-wrap gap-3">
+                    {categories.map((category) => (
+                        <div key={category.id} className="flex min-w-[150px] flex-1 items-center gap-3 rounded-xl border border-[#e9ebf1] bg-white px-4 py-3">
+                            <div className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-[#eef1f8] text-xs font-semibold text-[#4a5a85]">
+                                {category.image_url ? (
+                                    <img src={category.image_url} alt="" className="h-full w-full object-cover" />
+                                ) : (
+                                    category.name?.charAt(0).toUpperCase()
+                                )}
+                            </div>
+                            <div className="min-w-0">
+                                <p className="truncate text-sm font-semibold text-[#2c3752]">{category.name}</p>
+                                <p className="text-xs text-[#8a94a6]">{category.course_count ?? 0} Courses</p>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            )}
 
             {visible.length === 0 ? (
                 <EmptyState title={search ? "No categories match your search" : "No categories yet"} />
@@ -93,17 +149,18 @@ export default function AdminCategories() {
                     <table className="hidden w-full text-left text-sm sm:table">
                         <thead>
                             <tr className="border-b border-[#f0f1f5] bg-[#fafbfc] text-xs font-semibold uppercase tracking-wide text-[#8a94a6]">
-                                <th className="px-5 py-3">Image</th>
-                                <th className="px-5 py-3">Name</th>
-                                <th className="px-5 py-3">Description</th>
-                                <th className="px-5 py-3 text-right">Actions</th>
+                                <th className="px-5 py-2.5">Image</th>
+                                <th className="px-5 py-2.5">Name</th>
+                                <th className="px-5 py-2.5">Description</th>
+                                <th className="px-5 py-2.5">Courses</th>
+                                <th className="px-5 py-2.5 text-right">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
-                            {visible.map((category) => (
+                            {paged.map((category) => (
                                 <tr key={category.id} className="border-b border-[#f0f1f5] last:border-0 hover:bg-[#fafbfc]">
-                                    <td className="px-5 py-4">
-                                        <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#eef1f8] text-sm font-semibold text-[#4a5a85]">
+                                    <td className="px-5 py-2.5">
+                                        <div className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg bg-[#eef1f8] text-xs font-semibold text-[#4a5a85]">
                                             {category.image_url ? (
                                                 <img src={category.image_url} alt="" className="h-full w-full object-cover" />
                                             ) : (
@@ -111,9 +168,10 @@ export default function AdminCategories() {
                                             )}
                                         </div>
                                     </td>
-                                    <td className="px-5 py-4 font-semibold text-[#2c3752]">{category.name}</td>
-                                    <td className="px-5 py-4 text-[#6b7589]">{category.description || "—"}</td>
-                                    <td className="px-5 py-4 text-right">
+                                    <td className="px-5 py-2.5 font-semibold text-[#2c3752]">{category.name}</td>
+                                    <td className="px-5 py-2.5 text-[#6b7589]">{category.description || "—"}</td>
+                                    <td className="px-5 py-2.5 text-[#6b7589]">{category.course_count ?? 0}</td>
+                                    <td className="px-5 py-2.5 text-right">
                                         <ActionMenu tone="admin">
                                             <ActionMenuItem onClick={() => setFormTarget(category)}>Edit</ActionMenuItem>
                                             <ActionMenuItem danger onClick={() => setDeleteTarget(category)}>
@@ -128,7 +186,7 @@ export default function AdminCategories() {
 
                     {/* Stacked cards on mobile */}
                     <div className="divide-y divide-[#f0f1f5] sm:hidden">
-                        {visible.map((category) => (
+                        {paged.map((category) => (
                             <div key={category.id} className="p-4">
                                 <div className="flex items-center gap-3">
                                     <div className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-[#eef1f8] text-sm font-semibold text-[#4a5a85]">
@@ -141,6 +199,7 @@ export default function AdminCategories() {
                                     <div className="min-w-0 flex-1">
                                         <p className="truncate font-semibold text-[#2c3752]">{category.name}</p>
                                         <p className="mt-1 text-sm text-[#8a94a6]">{category.description || "No description"}</p>
+                                        <p className="mt-0.5 text-xs text-[#8a94a6]">{category.course_count ?? 0} Courses</p>
                                     </div>
                                     <ActionMenu tone="admin">
                                         <ActionMenuItem onClick={() => setFormTarget(category)}>Edit</ActionMenuItem>
@@ -154,6 +213,8 @@ export default function AdminCategories() {
                     </div>
                 </div>
             )}
+
+            {visible.length > 0 && <Pagination pagination={pagination} onPageChange={setPage} onLimitChange={(n) => { setLimit(n); setPage(1); }} />}
 
             <CategoryFormModal target={formTarget} onClose={() => setFormTarget(null)} onSaved={load} />
 

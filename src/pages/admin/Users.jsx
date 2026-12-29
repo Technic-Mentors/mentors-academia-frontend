@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
+import useListStats from "../../hooks/useListStats.js";
 import * as usersApi from "../../api/users.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useAuth } from "../../context/AuthContext.jsx";
@@ -11,7 +12,8 @@ import Pill from "../../components/Pill.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import { adminInputClass } from "../../components/FormField.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
+import StatCard from "../../components/StatCard.jsx";
+import Icon from "../../components/Icon.jsx";
 
 const ROLE_TONE = { student: "neutral", instructor: "success", admin: "warning", super_admin: "danger" };
 
@@ -20,8 +22,8 @@ export default function AdminUsers() {
     const toast = useToast();
     const isSuperAdmin = me?.role === "super_admin";
     const [search, setSearch] = useState("");
-    const [filtersOpen, setFiltersOpen] = useFilterToggle();
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(usersApi.listUsers, {});
+    const roleStats = useListStats(usersApi.listUsers, ["student", "instructor", "admin", "super_admin"], { dateFrom: params.dateFrom, dateTo: params.dateTo }, "role");
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
 
@@ -59,48 +61,41 @@ export default function AdminUsers() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Users" }]} />
-            <div className="fade-up relative mb-4 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
-                <div>
-                    <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Users</h2>
-                    <p className="mt-1 text-sm text-[#6b7589]">Everyone registered on Mentors Academia - students, instructors, and admins.</p>
-                </div>
-                <img src="/assets/admin/users.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
-            </div>
-
-            <div className="mb-3 flex flex-wrap items-center justify-end gap-3">
-                <div className="flex items-center gap-2">
-                    <input
-                        className="w-48 rounded-full border border-[#e4e7ec] bg-white px-4 py-2 text-sm text-[#44546b] outline-none placeholder:text-[#a0aaa0] focus:border-[#F69133]"
-                        placeholder="Search by name or email..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        aria-label="Search users"
-                    />
-                    <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
-                </div>
-            </div>
-
             <div className="mb-4">
-                <SearchFilterBar
-                    open={filtersOpen}
-                    filters={
-                        <>
-                            <select
-                                aria-label="Filter by role"
-                                value={params.role || ""}
-                                onChange={(e) => setFilter("role", e.target.value || undefined)}
-                                className="rounded-full border border-[#e4e7ec] bg-white px-3 py-1.5 text-sm font-medium text-[#44546b] outline-none focus:border-[#F69133]"
-                            >
-                                <option value="">All roles</option>
-                                <option value="student">Student</option>
-                                <option value="instructor">Instructor</option>
-                                <option value="admin">Admin</option>
-                                <option value="super_admin">Super admin</option>
-                            </select>
-                            <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
-                        </>
-                    }
+                <h2 className="text-lg font-bold text-[#1f2b47]">Users</h2>
+                <p className="mt-0.5 text-xs text-[#6b7589]">Everyone registered on Mentors Academia - students, instructors, and admins.</p>
+            </div>
+
+            {roleStats && (
+                <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <StatCard label="Total users" value={roleStats.total} icon={<Icon name="users" />} color="blue" />
+                    <StatCard label="Students" value={roleStats.student} icon={<Icon name="graduationCap" />} color="teal" />
+                    <StatCard label="Instructors" value={roleStats.instructor} icon={<Icon name="book" />} color="purple" />
+                    <StatCard label="Admins" value={roleStats.admin + roleStats.super_admin} icon={<Icon name="lock" />} color="orange" />
+                </div>
+            )}
+
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+                <input
+                    className="min-w-0 flex-1 rounded-full border border-[#e4e7ec] bg-white px-4 py-2 text-sm text-[#44546b] outline-none placeholder:text-[#a0aaa0] focus:border-[#F69133] sm:max-w-xs"
+                    placeholder="Search by name or email..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    aria-label="Search users"
                 />
+                <select
+                    aria-label="Filter by role"
+                    value={params.role || ""}
+                    onChange={(e) => setFilter("role", e.target.value || undefined)}
+                    className="rounded-full border border-[#e4e7ec] bg-white px-3 py-2 text-sm font-medium text-[#44546b] outline-none focus:border-[#F69133]"
+                >
+                    <option value="">All roles</option>
+                    <option value="student">Student</option>
+                    <option value="instructor">Instructor</option>
+                    <option value="admin">Admin</option>
+                    <option value="super_admin">Super admin</option>
+                </select>
+                <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
             </div>
 
             {isLoading ? (

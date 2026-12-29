@@ -9,6 +9,8 @@ import Modal from "../../components/Modal.jsx";
 import FormField, { adminInputClass } from "../../components/FormField.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import Pill from "../../components/Pill.jsx";
+import StatCard from "../../components/StatCard.jsx";
+import Icon from "../../components/Icon.jsx";
 
 const METRIC_LABEL = {
     lessons_completed: "Lessons completed",
@@ -65,12 +67,15 @@ export default function AdminMissions() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Missions" }]} />
-            <div className="fade-up relative mb-4 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
-                <div>
-                    <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Missions</h2>
-                    <p className="mt-0.5 text-xs text-[#6b7589]">Daily/weekly challenges students complete for points - create your own alongside the built-in ones.</p>
-                </div>
-                <img src="/assets/admin/learning-paths.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
+            <div className="mb-4">
+                <h2 className="text-lg font-bold text-[#1f2b47]">Missions</h2>
+                <p className="mt-0.5 text-xs text-[#6b7589]">Daily/weekly challenges students complete for points - create your own alongside the built-in ones.</p>
+            </div>
+
+            <div className="mb-5 grid grid-cols-3 gap-3 sm:max-w-md">
+                <StatCard label="Built-in" value={builtIn.length} icon={<Icon name="trophy" />} color="blue" />
+                <StatCard label="Custom missions" value={missions.length} icon={<Icon name="star" />} color="purple" />
+                <StatCard label="Active" value={missions.filter((m) => m.is_active).length} icon={<Icon name="checkCircle" />} color="green" />
             </div>
 
             <h3 className="mb-2 text-xs font-bold uppercase tracking-wide text-[#8a94a6]">Built-in missions (fixed, not editable)</h3>

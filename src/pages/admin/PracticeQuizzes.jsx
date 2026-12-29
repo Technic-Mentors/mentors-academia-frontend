@@ -11,11 +11,14 @@ import Modal from "../../components/Modal.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import FormField, { adminInputClass } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
+import StatCard from "../../components/StatCard.jsx";
+import Icon from "../../components/Icon.jsx";
 
 export default function AdminPracticeQuizzes() {
     const toast = useToast();
     const [kind, setKind] = useState("skill_assessment");
     const [quizzes, setQuizzes] = useState(null);
+    const [counts, setCounts] = useState(null);
     const [modalOpen, setModalOpen] = useState(false);
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
@@ -23,6 +26,15 @@ export default function AdminPracticeQuizzes() {
     const load = () => {
         setQuizzes(null);
         practiceQuizzesApi.listPracticeQuizzes({ kind }).then(setQuizzes).catch((err) => toast.error(apiErrorMessage(err)));
+        loadCounts();
+    };
+    const loadCounts = () => {
+        Promise.all([
+            practiceQuizzesApi.listPracticeQuizzes({ kind: "skill_assessment" }).then((r) => r.length),
+            practiceQuizzesApi.listPracticeQuizzes({ kind: "practice_test" }).then((r) => r.length)
+        ])
+            .then(([skillAssessments, practiceTests]) => setCounts({ skillAssessments, practiceTests }))
+            .catch(() => {});
     };
 
     useEffect(load, [kind]);
@@ -43,13 +55,17 @@ export default function AdminPracticeQuizzes() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Assessments & Practice Tests" }]} />
-            <div className="fade-up relative mb-5 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
-                <div>
-                    <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Assessments & Practice Tests</h2>
-                    <p className="mt-1 text-sm text-[#6b7589]">Author standalone quizzes students can take outside any one lesson.</p>
-                </div>
-                <img src="/assets/admin/course-review.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
+            <div className="mb-4">
+                <h2 className="text-lg font-bold text-[#1f2b47]">Assessments & Practice Tests</h2>
+                <p className="mt-0.5 text-xs text-[#6b7589]">Author standalone quizzes students can take outside any one lesson.</p>
             </div>
+
+            {counts && (
+                <div className="mb-4 grid grid-cols-2 gap-3 sm:max-w-xs">
+                    <StatCard label="Skill assessments" value={counts.skillAssessments} icon={<Icon name="quiz" />} color="blue" />
+                    <StatCard label="Practice tests" value={counts.practiceTests} icon={<Icon name="quiz" />} color="purple" />
+                </div>
+            )}
 
             <div className="mb-4 flex justify-end">
                 <Button tone="admin" onClick={() => setModalOpen(true)}>

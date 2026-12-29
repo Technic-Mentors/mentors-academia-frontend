@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
+import useListStats from "../../hooks/useListStats.js";
 import * as contactApi from "../../api/contact.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
@@ -13,7 +14,8 @@ import Pill from "../../components/Pill.jsx";
 import FormField, { adminInputClass } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
+import StatCard from "../../components/StatCard.jsx";
+import Icon from "../../components/Icon.jsx";
 
 function truncate(text, max = 70) {
     if (!text) return "";
@@ -23,7 +25,7 @@ function truncate(text, max = 70) {
 export default function ContactMessages() {
     const toast = useToast();
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(contactApi.listContactMessages, { limit: 10 });
-    const [filtersOpen, setFiltersOpen] = useFilterToggle();
+    const stats = useListStats(contactApi.listContactMessages, ["new", "read"], { dateFrom: params.dateFrom, dateTo: params.dateTo });
     const [viewTarget, setViewTarget] = useState(null);
     const [replyTarget, setReplyTarget] = useState(null);
     const [deleteTarget, setDeleteTarget] = useState(null);
@@ -53,37 +55,31 @@ export default function ContactMessages() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Contact messages" }]} />
-            <div className="fade-up relative mb-4 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
-                <div>
-                    <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Contact messages</h2>
-                    <p className="mt-1 text-sm text-[#6b7589]">Read and manage messages submitted through the public website.</p>
-                </div>
-                <img src="/assets/admin/contact-messages.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
-            </div>
-
-            <div className="mb-3 flex flex-wrap items-end justify-end gap-4">
-                <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
-            </div>
-
             <div className="mb-4">
-                <SearchFilterBar
-                    open={filtersOpen}
-                    filters={
-                        <>
-                            <select
-                                aria-label="Filter contact messages"
-                                value={params.status || ""}
-                                onChange={(e) => setFilter("status", e.target.value || undefined)}
-                                className="rounded-full border border-[#e4e7ec] bg-white px-3 py-1.5 text-sm font-medium text-[#44546b] outline-none focus:border-[#F69133]"
-                            >
-                                <option value="">All messages</option>
-                                <option value="new">Unread</option>
-                                <option value="read">Read</option>
-                            </select>
-                            <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
-                        </>
-                    }
-                />
+                <h2 className="text-lg font-bold text-[#1f2b47]">Contact messages</h2>
+                <p className="mt-0.5 text-xs text-[#6b7589]">Read and manage messages submitted through the public website.</p>
+            </div>
+
+            {stats && (
+                <div className="mb-4 grid grid-cols-3 gap-3 sm:max-w-md">
+                    <StatCard label="Total" value={stats.total} icon={<Icon name="mail" />} color="blue" />
+                    <StatCard label="Unread" value={stats.new} icon={<Icon name="bell" />} color="orange" />
+                    <StatCard label="Read" value={stats.read} icon={<Icon name="checkCircle" />} color="green" />
+                </div>
+            )}
+
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+                <select
+                    aria-label="Filter contact messages"
+                    value={params.status || ""}
+                    onChange={(e) => setFilter("status", e.target.value || undefined)}
+                    className="rounded-full border border-[#e4e7ec] bg-white px-3 py-2 text-sm font-medium text-[#44546b] outline-none focus:border-[#F69133]"
+                >
+                    <option value="">All messages</option>
+                    <option value="new">Unread</option>
+                    <option value="read">Read</option>
+                </select>
+                <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
             </div>
 
             {data.length === 0 ? (

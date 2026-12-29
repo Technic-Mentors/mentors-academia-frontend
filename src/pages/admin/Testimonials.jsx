@@ -1,5 +1,6 @@
 import { useState } from "react";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
+import useListStats from "../../hooks/useListStats.js";
 import * as testimonialsApi from "../../api/testimonials.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
@@ -9,17 +10,18 @@ import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import PromptDialog from "../../components/PromptDialog.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
 import Pill from "../../components/Pill.jsx";
+import StatCard from "../../components/StatCard.jsx";
+import Icon from "../../components/Icon.jsx";
 
 const STATUS_TONE = { pending: "warning", approved: "success", rejected: "danger" };
 
 export default function AdminTestimonials() {
     const toast = useToast();
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(testimonialsApi.listTestimonials, {});
+    const stats = useListStats(testimonialsApi.listTestimonials, ["pending", "approved", "rejected"], { dateFrom: params.dateFrom, dateTo: params.dateTo });
     const [rejectTarget, setRejectTarget] = useState(null);
     const [rejecting, setRejecting] = useState(false);
-    const [filtersOpen, setFiltersOpen] = useFilterToggle();
 
     const approve = async (id) => {
         try {
@@ -49,38 +51,33 @@ export default function AdminTestimonials() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Testimonials" }]} />
-            <div className="fade-up relative mb-4 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
-                <div>
-                    <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Testimonials</h2>
-                    <p className="mt-1 text-sm text-[#6b7589]">Every testimonial students submit from their dashboard. Approved ones appear on the home page.</p>
-                </div>
-                <img src="/assets/admin/testimonials.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
-            </div>
-
-            <div className="mb-3 flex flex-wrap items-end justify-end gap-3">
-                <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
-            </div>
-
             <div className="mb-4">
-                <SearchFilterBar
-                    open={filtersOpen}
-                    filters={
-                        <>
-                            <select
-                                aria-label="Filter by testimonial status"
-                                value={params.status || ""}
-                                onChange={(e) => setFilter("status", e.target.value || undefined)}
-                                className="rounded-full border border-[#e4e7ec] bg-white px-3 py-1.5 text-sm font-medium text-[#44546b] outline-none focus:border-[#F69133]"
-                            >
-                                <option value="">All statuses</option>
-                                <option value="pending">Pending</option>
-                                <option value="approved">Approved</option>
-                                <option value="rejected">Rejected</option>
-                            </select>
-                            <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
-                        </>
-                    }
-                />
+                <h2 className="text-lg font-bold text-[#1f2b47]">Testimonials</h2>
+                <p className="mt-0.5 text-xs text-[#6b7589]">Every testimonial students submit from their dashboard. Approved ones appear on the home page.</p>
+            </div>
+
+            {stats && (
+                <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <StatCard label="Total testimonials" value={stats.total} icon={<Icon name="chatBubble" />} color="blue" />
+                    <StatCard label="Pending" value={stats.pending} icon={<Icon name="clock" />} color="orange" />
+                    <StatCard label="Approved" value={stats.approved} icon={<Icon name="checkCircle" />} color="green" />
+                    <StatCard label="Rejected" value={stats.rejected} icon={<Icon name="trash" />} color="purple" />
+                </div>
+            )}
+
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+                <select
+                    aria-label="Filter by testimonial status"
+                    value={params.status || ""}
+                    onChange={(e) => setFilter("status", e.target.value || undefined)}
+                    className="rounded-full border border-[#e4e7ec] bg-white px-3 py-2 text-sm font-medium text-[#44546b] outline-none focus:border-[#F69133]"
+                >
+                    <option value="">All statuses</option>
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                </select>
+                <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
             </div>
 
             {data.length === 0 ? (

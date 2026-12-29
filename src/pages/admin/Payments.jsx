@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
+import useListStats from "../../hooks/useListStats.js";
 import * as paymentsApi from "../../api/payments.js";
 import { apiErrorMessage } from "../../api/client.js";
 import { useToast } from "../../context/ToastContext.jsx";
@@ -11,18 +12,19 @@ import PromptDialog from "../../components/PromptDialog.jsx";
 import Modal from "../../components/Modal.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
 import Pill from "../../components/Pill.jsx";
+import StatCard from "../../components/StatCard.jsx";
+import Icon from "../../components/Icon.jsx";
 
 const STATUS_TONE = { pending: "warning", approved: "success", rejected: "danger", refunded: "neutral" };
 
 export default function Payments() {
     const toast = useToast();
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(paymentsApi.listPayments, {});
+    const stats = useListStats(paymentsApi.listPayments, ["pending", "approved", "rejected"], { dateFrom: params.dateFrom, dateTo: params.dateTo });
     const [rejectTarget, setRejectTarget] = useState(null);
     const [rejecting, setRejecting] = useState(false);
     const [proofPreview, setProofPreview] = useState(null);
-    const [filtersOpen, setFiltersOpen] = useFilterToggle();
 
     const approve = async (id) => {
         try {
@@ -56,42 +58,37 @@ export default function Payments() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Payments" }]} />
-            <div className="fade-up relative mb-4 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
-                <div>
-                    <h2 className="text-lg font-bold text-[#1f2b47]">Payments</h2>
-                    <p className="mt-0.5 text-xs text-[#6b7589]">Every payment proof students have uploaded for paid courses.</p>
-                </div>
-                <img src="/assets/admin/payments.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
+            <div className="mb-4">
+                <h2 className="text-lg font-bold text-[#1f2b47]">Payments</h2>
+                <p className="mt-0.5 text-xs text-[#6b7589]">Every payment proof students have uploaded for paid courses.</p>
             </div>
 
-            <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
-                <Link to="/admin/payment-settings" className="text-sm font-semibold text-[#F69133] hover:text-[#e07f22]">
+            {stats && (
+                <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <StatCard label="Total payments" value={stats.total} icon={<Icon name="cash" />} color="blue" />
+                    <StatCard label="Pending" value={stats.pending} icon={<Icon name="clock" />} color="orange" />
+                    <StatCard label="Approved" value={stats.approved} icon={<Icon name="checkCircle" />} color="green" />
+                    <StatCard label="Rejected" value={stats.rejected} icon={<Icon name="trash" />} color="purple" />
+                </div>
+            )}
+
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+                <select
+                    aria-label="Filter by payment status"
+                    value={params.status || ""}
+                    onChange={(e) => setFilter("status", e.target.value || undefined)}
+                    className="rounded-full border border-[#e4e7ec] bg-white px-3 py-2 text-sm font-medium text-[#44546b] outline-none focus:border-[#F69133]"
+                >
+                    <option value="">All statuses</option>
+                    <option value="pending">Pending</option>
+                    <option value="approved">Approved</option>
+                    <option value="rejected">Rejected</option>
+                    <option value="refunded">Refunded</option>
+                </select>
+                <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
+                <Link to="/admin/payment-settings" className="ml-auto text-sm font-semibold text-[#F69133] hover:text-[#e07f22]">
                     Payment settings →
                 </Link>
-                <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
-            </div>
-
-            <div className="mb-4">
-                <SearchFilterBar
-                    open={filtersOpen}
-                    filters={
-                        <>
-                            <select
-                                aria-label="Filter by payment status"
-                                value={params.status || ""}
-                                onChange={(e) => setFilter("status", e.target.value || undefined)}
-                                className="rounded-full border border-[#e4e7ec] bg-white px-3 py-1.5 text-xs font-semibold text-[#44546b] outline-none focus:border-[#F69133]"
-                            >
-                                <option value="">All statuses</option>
-                                <option value="pending">Pending</option>
-                                <option value="approved">Approved</option>
-                                <option value="rejected">Rejected</option>
-                                <option value="refunded">Refunded</option>
-                            </select>
-                            <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
-                        </>
-                    }
-                />
             </div>
 
             {data.length === 0 ? (

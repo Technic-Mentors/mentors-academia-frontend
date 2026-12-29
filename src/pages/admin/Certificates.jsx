@@ -7,14 +7,27 @@ import Pagination from "../../components/Pagination.jsx";
 import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import CertificateViewerModal from "../../components/CertificateViewerModal.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
+import StatCard from "../../components/StatCard.jsx";
+import Icon from "../../components/Icon.jsx";
 
 export default function AdminCertificates() {
     const [search, setSearch] = useState("");
     const [viewer, setViewer] = useState(null);
-    const [filtersOpen, setFiltersOpen] = useFilterToggle();
+    const [certStats, setCertStats] = useState(null);
     const fetcher = (params) => certificatesApi.listAllCertificates(params);
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(fetcher, {});
+
+    useEffect(() => {
+        const monthStart = new Date();
+        monthStart.setDate(1);
+        const monthStartStr = monthStart.toISOString().slice(0, 10);
+        Promise.all([
+            certificatesApi.listAllCertificates({ limit: 1 }).then((r) => r.pagination?.totalRecords || 0),
+            certificatesApi.listAllCertificates({ limit: 1, dateFrom: monthStartStr }).then((r) => r.pagination?.totalRecords || 0)
+        ])
+            .then(([total, thisMonth]) => setCertStats({ total, thisMonth }))
+            .catch(() => {});
+    }, []);
 
     useEffect(() => {
         const timer = setTimeout(() => setFilter("search", search.trim() || undefined), 350);
@@ -27,33 +40,33 @@ export default function AdminCertificates() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Certificates" }]} />
-            <div className="fade-up relative mb-4 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
-                <div>
-                    <h2 className="text-lg font-bold text-[#1f2b47]">Certificates</h2>
-                    <p className="mt-0.5 text-xs text-[#6b7589]">
-                        Every certificate issued across the platform. Students receive theirs automatically the moment
-                        they finish a course.
-                    </p>
-                </div>
-                <img src="/assets/admin/certificates.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
+            <div className="mb-4">
+                <h2 className="text-lg font-bold text-[#1f2b47]">Certificates</h2>
+                <p className="mt-0.5 text-xs text-[#6b7589]">
+                    Every certificate issued across the platform. Students receive theirs automatically the moment
+                    they finish a course.
+                </p>
             </div>
 
-            <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+            {certStats && (
+                <div className="mb-4 grid grid-cols-2 gap-3 sm:max-w-xs">
+                    <StatCard label="Total issued" value={certStats.total} icon={<Icon name="trophy" />} color="green" />
+                    <StatCard label="This month" value={certStats.thisMonth} icon={<Icon name="clock" />} color="blue" />
+                </div>
+            )}
+
+            <div className="mb-4 flex flex-wrap items-center gap-2">
                 <input
-                    className="w-48 rounded-full border border-[#e4e7ec] bg-white px-4 py-2 text-sm text-[#44546b] outline-none placeholder:text-[#a0aaa0] focus:border-[#F69133]"
+                    className="min-w-0 flex-1 rounded-full border border-[#e4e7ec] bg-white px-4 py-2 text-sm text-[#44546b] outline-none placeholder:text-[#a0aaa0] focus:border-[#F69133] sm:max-w-xs"
                     placeholder="Search by student, course, or cert no..."
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     aria-label="Search certificates"
                 />
-                <Link to="/admin/certificate-settings" className="text-sm font-semibold text-[#F69133] hover:text-[#e07f22]">
+                <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
+                <Link to="/admin/certificate-settings" className="ml-auto text-sm font-semibold text-[#F69133] hover:text-[#e07f22]">
                     Customize template ↗
                 </Link>
-                <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
-            </div>
-
-            <div className="mb-4">
-                <SearchFilterBar open={filtersOpen} filters={<DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />} />
             </div>
 
             {isLoading ? (

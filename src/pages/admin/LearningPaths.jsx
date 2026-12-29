@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import usePaginatedList from "../../hooks/usePaginatedList.js";
+import useListStats from "../../hooks/useListStats.js";
 import * as learningPathsApi from "../../api/learningPaths.js";
 import * as coursesApi from "../../api/courses.js";
 import { apiErrorMessage } from "../../api/client.js";
@@ -13,7 +14,8 @@ import Breadcrumbs from "../../components/Breadcrumbs.jsx";
 import FormField, { adminInputClass, AdminUploadBox } from "../../components/FormField.jsx";
 import ActionMenu, { ActionMenuItem } from "../../components/ActionMenu.jsx";
 import DateRangeFilter from "../../components/DateRangeFilter.jsx";
-import SearchFilterBar, { FilterIconButton, useFilterToggle } from "../../components/FilterPanel.jsx";
+import StatCard from "../../components/StatCard.jsx";
+import Icon from "../../components/Icon.jsx";
 
 export default function AdminLearningPaths() {
     const toast = useToast();
@@ -21,11 +23,11 @@ export default function AdminLearningPaths() {
         learningPathsApi.listPathsForAdmin,
         {}
     );
+    const stats = useListStats(learningPathsApi.listPathsForAdmin, ["published", "draft"], { dateFrom: params.dateFrom, dateTo: params.dateTo });
     const [formTarget, setFormTarget] = useState(null); // null = closed, {} = add, {id,...} = edit
     const [coursesTarget, setCoursesTarget] = useState(null);
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
-    const [filtersOpen, setFiltersOpen] = useFilterToggle();
 
     const togglePublish = async (path) => {
         try {
@@ -54,23 +56,21 @@ export default function AdminLearningPaths() {
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Learning paths" }]} />
-            <div className="fade-up relative mb-4 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
-                <div>
-                    <h2 className="text-2xl font-semibold tracking-tight text-[#1f2b47]">Learning paths</h2>
-                    <p className="mt-1 max-w-lg text-sm text-[#6b7589]">
-                        Bundle several published courses into a sequential specialization. Completing every course in a
-                        path issues a combined specialization certificate.
-                    </p>
-                </div>
-                <img src="/assets/admin/learning-paths.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
+            <div className="mb-4">
+                <h2 className="text-lg font-bold text-[#1f2b47]">Learning paths</h2>
+                <p className="mt-0.5 max-w-lg text-xs text-[#6b7589]">
+                    Bundle several published courses into a sequential specialization. Completing every course in a
+                    path issues a combined specialization certificate.
+                </p>
             </div>
 
-            <div className="mb-4 flex items-center justify-end gap-2">
-                <Button tone="admin" onClick={() => setFormTarget({})}>
-                    + Add learning path
-                </Button>
-                <FilterIconButton open={filtersOpen} onClick={() => setFiltersOpen((v) => !v)} />
-            </div>
+            {stats && (
+                <div className="mb-4 grid grid-cols-3 gap-3 sm:max-w-lg">
+                    <StatCard label="Total paths" value={stats.total} icon={<Icon name="graduationCap" />} color="blue" />
+                    <StatCard label="Published" value={stats.published} icon={<Icon name="checkCircle" />} color="green" />
+                    <StatCard label="Draft" value={stats.draft} icon={<Icon name="clock" />} color="orange" />
+                </div>
+            )}
 
             {error && (
                 <div className="mb-4">
@@ -78,8 +78,11 @@ export default function AdminLearningPaths() {
                 </div>
             )}
 
-            <div className="mb-4">
-                <SearchFilterBar open={filtersOpen} filters={<DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />} />
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+                <DateRangeFilter dateFrom={params.dateFrom} dateTo={params.dateTo} onChange={setFilter} />
+                <Button tone="admin" onClick={() => setFormTarget({})} className="ml-auto">
+                    + Add learning path
+                </Button>
             </div>
 
             {paths.length === 0 ? (

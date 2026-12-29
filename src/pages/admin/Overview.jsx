@@ -91,12 +91,9 @@ export default function Overview() {
 
     return (
         <div>
-            <div className="fade-up relative mb-4 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
-                <div>
-                    <h1 className="text-lg font-bold text-[#1f2b47]">Welcome back, {user?.name}</h1>
-                    <p className="mt-0.5 text-xs text-[#6b7589]">Manage your platform, track progress and grow your academy.</p>
-                </div>
-                <img src="/assets/admin/admin-overview.png" alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
+            <div className="mb-4">
+                <h1 className="text-lg font-bold text-[#1f2b47]">Welcome back, {user?.name}</h1>
+                <p className="mt-0.5 text-xs text-[#6b7589]">Manage your platform, track progress and grow your academy.</p>
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">

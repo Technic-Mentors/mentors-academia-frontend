@@ -7,22 +7,28 @@ import Pagination from "../../../components/Pagination.jsx";
 import Breadcrumbs from "../../../components/Breadcrumbs.jsx";
 import Button from "../../../components/Button.jsx";
 import DateRangeFilter from "../../../components/DateRangeFilter.jsx";
+import StatCard from "../../../components/StatCard.jsx";
+import Icon from "../../../components/Icon.jsx";
 
 /**
- * One report = one page: a gradient hero, a date-range filter (only for the
- * reports that support one), a real paginated table backed by the same
+ * One report = one page: a compact title, a stats-card row that recomputes
+ * from the same filtered/date-ranged query the table runs (not just the
+ * current page's rows), a date-range filter (only for the reports that
+ * support one), a real paginated table backed by the same
  * usePaginatedList/Pagination pattern every other admin list page uses, and
  * a "Download CSV" action - every report page in the Reports submodule is a
  * thin wrapper around this shared shell.
  */
-export default function ReportTablePage({ title, description, image, listFn, exportFn, dated }) {
+export default function ReportTablePage({ title, description, statCards, listFn, exportFn, dated }) {
     const toast = useToast();
     const [columns, setColumns] = useState([]);
+    const [stats, setStats] = useState(null);
     const [downloading, setDownloading] = useState(false);
 
     const fetcher = (params) =>
         listFn(params).then((res) => {
             setColumns(res.columns);
+            setStats(res.stats || null);
             return res;
         });
     const { data, pagination, isLoading, error, params, setPage, setLimit, setFilter, refetch } = usePaginatedList(fetcher, {});
@@ -42,13 +48,24 @@ export default function ReportTablePage({ title, description, image, listFn, exp
     return (
         <div>
             <Breadcrumbs items={[{ label: "Dashboard", to: "/admin" }, { label: "Reports" }, { label: title }]} />
-            <div className="fade-up relative mb-4 flex items-center justify-between gap-4 overflow-hidden rounded-2xl border border-[#e4e9f5] bg-gradient-to-br from-[#eef2fb] to-[#e4ecfa] px-5 py-4">
-                <div>
-                    <h2 className="text-lg font-bold text-[#1f2b47]">{title}</h2>
-                    <p className="mt-0.5 text-xs text-[#6b7589]">{description}</p>
-                </div>
-                <img src={image} alt="" className="hidden h-20 w-auto shrink-0 object-contain sm:block" />
+            <div className="mb-4">
+                <h2 className="text-lg font-bold text-[#1f2b47]">{title}</h2>
+                <p className="mt-0.5 text-xs text-[#6b7589]">{description}</p>
             </div>
+
+            {statCards && stats && (
+                <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {statCards.map((card) => (
+                        <StatCard
+                            key={card.label}
+                            label={card.label}
+                            value={card.format ? card.format(stats[card.key]) : stats[card.key]}
+                            icon={<Icon name={card.icon} />}
+                            color={card.color}
+                        />
+                    ))}
+                </div>
+            )}
 
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 {dated ? (

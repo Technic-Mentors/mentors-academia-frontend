@@ -56,3 +56,21 @@ export const listAllReviews = (params) =>
             if (!isOffline(err)) throw err;
             return demoStore.demoListAllReviews(params);
         });
+
+export const approveReview = (id) =>
+    api
+        .patch(`/reviews/${id}/approve`)
+        .then((r) => r.data.data)
+        .catch((err) => {
+            if (!isOffline(err)) throw err;
+            return demoStore.demoSetReviewStatus(id, "approved");
+        });
+
+export const rejectReview = (id, reason) =>
+    api
+        .patch(`/reviews/${id}/reject`, { reason })
+        .then((r) => r.data.data)
+        .catch((err) => {
+            if (!isOffline(err)) throw err;
+            return demoStore.demoSetReviewStatus(id, "rejected", { reason });
+        });

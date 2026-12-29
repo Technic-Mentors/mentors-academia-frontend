@@ -438,7 +438,10 @@ export function demoListUsers(params) {
 // --- categories --------------------------------------------------------
 
 export function demoListCategories() {
-    return clone(store.categories);
+    return clone(store.categories).map((c) => ({
+        ...c,
+        course_count: store.courses.filter((co) => co.category_id === c.id && !co.deleted_at).length
+    }));
 }
 
 export function demoCreateCategory({ name, description }) {
@@ -1161,13 +1164,15 @@ const SORT_COMPARATORS = {
 
 function reviewsForCourse(courseId) {
     if (!store.reviews[courseId]) {
-        store.reviews[courseId] = demoReviewsForCourse(courseId).data.map((r) => ({ ...r, course_id: Number(courseId), created_at: daysAgo(Math.floor(Math.random() * 20) + 1) }));
+        // Seeded reviews were already "live" under the old no-moderation model -
+        // grandfather them in as approved, same as the real backend migration does.
+        store.reviews[courseId] = demoReviewsForCourse(courseId).data.map((r) => ({ ...r, course_id: Number(courseId), status: "approved", created_at: daysAgo(Math.floor(Math.random() * 20) + 1) }));
     }
     return store.reviews[courseId];
 }
 
 export function demoListCourseReviews(courseId, params = {}) {
-    let reviews = clone(reviewsForCourse(courseId));
+    let reviews = clone(reviewsForCourse(courseId)).filter((r) => r.status === "approved");
     if (params.rating) reviews = reviews.filter((r) => r.rating === Number(params.rating));
     reviews.sort(SORT_COMPARATORS[params.sort] || SORT_COMPARATORS.newest);
     const average = reviews.length ? Math.round((reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length) * 10) / 10 : 0;
@@ -1185,9 +1190,9 @@ export function demoGetMyReviewStatus(courseId) {
 
 export function demoCreateReview(courseId, { rating, comment }) {
     const user = requireActiveUser();
-    const status = demoGetMyReviewStatus(courseId);
-    if (!status.eligible) throw demoError("You can only review a course after completing it");
-    const review = { id: genId(), course_id: Number(courseId), student_id: user.id, student_name: user.name, rating, comment: comment || null, created_at: nowIso(), updated_at: nowIso() };
+    const eligibility = demoGetMyReviewStatus(courseId);
+    if (!eligibility.eligible) throw demoError("You can only review a course after completing it");
+    const review = { id: genId(), course_id: Number(courseId), student_id: user.id, student_name: user.name, rating, comment: comment || null, status: "pending", reviewed_by: null, reviewed_at: null, rejection_reason: null, created_at: nowIso(), updated_at: nowIso() };
     reviewsForCourse(courseId).unshift(review);
     return clone(review);
 }
@@ -1207,7 +1212,22 @@ export function demoUpdateReview(id, { rating, comment }) {
     if (review.student_id !== user.id) throw demoError("You can only edit your own review");
     review.rating = rating;
     review.comment = comment || null;
+    review.status = "pending";
+    review.reviewed_by = null;
+    review.reviewed_at = null;
+    review.rejection_reason = null;
     review.updated_at = nowIso();
+    return clone(review);
+}
+
+export function demoSetReviewStatus(id, status, { reason } = {}) {
+    const user = requireActiveUser();
+    const review = findReviewAcrossCourses(id);
+    if (!review) throw demoError("Review not found");
+    review.status = status;
+    review.reviewed_by = user.id;
+    review.reviewed_at = nowIso();
+    review.rejection_reason = status === "rejected" ? reason || null : null;
     return clone(review);
 }
 
@@ -1230,6 +1250,7 @@ export function demoListAllReviews(params = {}) {
     let all = Object.values(store.reviews).flat();
     if (params.rating) all = all.filter((r) => r.rating === Number(params.rating));
     if (params.courseId) all = all.filter((r) => r.course_id === Number(params.courseId));
+    if (params.status) all = all.filter((r) => r.status === params.status);
     all = all.map((r) => {
         const course = findCourseById(r.course_id);
         return { ...r, course_title: course?.title || "", student_email: r.student_email || "" };
